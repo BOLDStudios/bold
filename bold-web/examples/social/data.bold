@@ -46,6 +46,25 @@ shared hearts from hearts take 400 every 8 seconds
 state clock = now()
 every 1 minute do clock = now()
 
+struct Face {
+    id: String
+    name: String
+}
+
+// Everybody who wrote one of these posts, once.
+fn faces(all: [Post]) -> [Face] {
+    mut out: [Face] = []
+    for p in all {
+        if !out.any(f => f.id == p.owner) { out = out.add(Face { id: p.owner, name: p.author }) }
+    }
+    return out
+}
+
+fn posted(count: Int) -> String {
+    if count == 1 { return "1 post" }
+    return "{count} posts"
+}
+
 fn heartsOn(post: String, all: [Heart]) -> Int {
     return all.count(h => h.post == post)
 }

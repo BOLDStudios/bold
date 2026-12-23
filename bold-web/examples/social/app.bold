@@ -1,11 +1,12 @@
 // The heart of BOLD Social, written in BOLD: accounts, a live feed with
-// photos, prayer, replies, profiles and settings, on BOLD Base.
+// photos, prayer, replies, search, profiles and settings, on BOLD Base. It
+// installs on a phone and opens without a connection.
 // Try it:     bld dev bold-web/examples/social/app.bold
 // Publish it: put your own bb_pk_ key below, then
 //             BOLD_BASE_SECRET=bb_sk_... bld base push bold-web/examples/social/app.bold
 //             bld build bold-web/examples/social/app.bold
 
-app "BOLD Social" "Share what God is doing."
+app "BOLD Social" "Share what God is doing." icon "heart" installable
   theme midnight and light
     accent "#2a5cff"
     radius 16
@@ -34,9 +35,21 @@ action publish(kind: String) {
     if kind == "prayer" { toast "Your prayer request is up" }
 }
 
+action ask() {
+    if account.signedIn { praying = true } else { join() }
+}
+
 key "n" do goto Home
 key "p" do goto Prayer
 key "y" do goto You
+
+search "Search" "Search people and posts"
+  each f in faces(feed.value) by f.id
+    result "{f.name}" "{posted(feed.value.count(p => p.owner == f.id))}" goto Person(f.id)
+      avatar "{f.name}"
+  result "Ask for prayer" "Tell people how to pray" icon "plus" do ask()
+  each p in feed.value by p.id
+    result "{p.text}" "{p.author}, {ago(p.created, clock)}" icon "chat" goto Thread(p.id)
 
 page Home at "/" icon "home" narrow
   heading "Home"
@@ -58,8 +71,8 @@ page Home at "/" icon "home" narrow
     each p in news by p.id
       PostCard(p)
     if feed.more
-      row center
-        button "Show more" quiet do more feed
+      reached do more feed
+      skeleton 1
 
 page Prayer at "/prayer" icon "heart" narrow
   row spread
@@ -140,7 +153,10 @@ page You at "/you" icon "user" narrow
           option "Auto"
           option "Light"
           option "Dark"
-      button "Sign out" quiet icon "logout" do signOut()
+      row tight
+        if canInstall
+          button "Get the app" icon "download" do installApp()
+        button "Sign out" quiet icon "logout" do signOut()
   else
     heading "Welcome to BOLD Social"
     text "One account to post, pray and reply."

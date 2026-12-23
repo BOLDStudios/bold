@@ -6,7 +6,7 @@
 // that state changes. An app with no state and one page ships no JavaScript.
 
 use super::icons::{self, drawing};
-use super::{slug, App, CellKind, El, Options, Theme, View};
+use super::{install, slug, App, CellKind, El, Options, Theme, View};
 use crate::codegen::js::{ident, key, mark, quote, Js, Names};
 use crate::ir::{Ek, Ex, Piece, Program, St, Var};
 use crate::parser::Type;
@@ -21,6 +21,25 @@ const PHOTO: &str = include_str!("photo.js");
 const CHART: &str = include_str!("chart.js");
 const ROUTE: &str = include_str!("route.js");
 const KEYS: &str = include_str!("keys.js");
+const PLAY: &str = include_str!("play.js");
+const MINI: &str = include_str!("mini.js");
+const GALLERY: &str = include_str!("gallery.js");
+const FIND: &str = include_str!("find.js");
+const SHEET: &str = include_str!("sheet.js");
+/// What the data client does more of in an installable app: show what was last
+/// seen at once, keep what arrives, and forget it all on signing out.
+const KEPT: [(&str, &str); 4] = [
+    ("/*FORGET*/", "if(!s)$held.clear();"),
+    ("/*KEEP*/", "$held.put(C.n+was,[R,t]);"),
+    ("/*HELD*/", "const h=k&&$held.get(C.n+k);if(h&&Array.isArray(h[0])){o.set({...none,value:h[0].flatMap(C.r),total:h[1],more:h[0].length<h[1]});load(1);return 1}"),
+    ("/*AGAIN*/", "addEventListener(\"online\",()=>{for(const v of $V)v.again()});"),
+];
+const REVEAL: &str = include_str!("reveal.js");
+/// Runs something when the person scrolls to a place in the page, and again
+/// when what that brought in is not enough to push the place out of reach.
+const REACHED: &str = "const $reached=(n,f)=>{let t;const o=new IntersectionObserver(([e])=>{clearInterval(t);if(e.isIntersecting){f();t=setInterval(()=>{if(!document.hidden&&n.isConnected)f()},1500)}},{rootMargin:\"0px 0px 600px\"});o.observe(n)};\n";
+const HELD: &str = include_str!("held.js");
+const INSTALL: &str = include_str!("install.js");
 const BASE: &str = include_str!("base.js");
 const ONE: &str = include_str!("one.js");
 const ONE_START: &str = include_str!("one-start.js");
@@ -53,12 +72,16 @@ const STYLES: &[(&[&str], &str)] = &[
     (&["divider"], ".b-divider{border:0;border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent);margin:22px 0;width:100%}"),
     (&["style"], ".b-small{font-size:13px}.b-bright{color:var(--text);line-height:1.6}.b-strong{color:var(--text);font-weight:650}.b-center{text-align:center;justify-content:center;align-items:center}.b-spread{justify-content:space-between}.b-end{justify-content:flex-end}.b-tight{gap:8px}.b-row.b-tight{margin:10px 0}.b-top{align-items:flex-start}.b-btn.b-small{padding:8px 16px;font-size:13px}.b-btn.b-plain{background:none;color:var(--dim);border:0;box-shadow:none;padding:8px 12px;font-weight:600;font-size:13px;letter-spacing:0;transition:color .15s,background .15s}.b-btn.b-plain:hover{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text);transform:none}.b-btn.b-plain.b-on{color:var(--accent2)}.b-row>.b-btn.b-plain:first-child{margin-left:-12px}.b-btn.b-round.b-round{padding:0}.b-row>.b-btn.b-round.b-round:first-child{margin-left:-6px}.b-round{padding:0;width:40px;height:40px;border-radius:50%}.b-round.b-small{padding:0;width:32px;height:32px}"),
     (&["icon"], ".b-icon{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.25em}.b-icon.b-on{color:var(--accent2)}.b-fill.b-on,.b-on>.b-fill{fill:currentColor}.b-icon.b-small{width:1em;height:1em}.b-nav a{display:inline-flex;align-items:center;gap:8px}"),
-    (&["dialog"], ".b-dialog{background:var(--panel);color:var(--text);border:1px solid color-mix(in srgb,var(--text) 12%,transparent);border-radius:var(--r);padding:26px;width:min(480px,calc(100vw - 32px));margin:auto;box-shadow:0 30px 80px rgba(0,0,0,.5)}.b-dialog::backdrop{background:rgba(5,5,10,.6);backdrop-filter:blur(4px)}.b-dialog[open]{animation:b-pop .22s cubic-bezier(.2,.8,.2,1)}@keyframes b-pop{from{opacity:0;transform:translateY(12px) scale(.98)}}.b-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.b-dialog-head h3{font-size:18px}.b-dialog>:last-child{margin-bottom:0}"),
+    (&["dialog"], include_str!("dialog.css")),
+    (&["video", "audio"], include_str!("play.css")),
+    (&["gallery"], include_str!("gallery.css")),
+    (&["search"], include_str!("find.css")),
+    (&["reveal"], include_str!("reveal.css")),
     (&["tabs"], ".b-tabs{display:inline-flex;gap:4px;padding:4px;background:var(--panel);border:1px solid color-mix(in srgb,var(--text) 10%,transparent);border-radius:calc(var(--r)*.67);max-width:100%;overflow-x:auto}.b-tab{background:none;border:0;color:var(--dim);font:inherit;font-size:13.5px;font-weight:600;padding:8px 16px;border-radius:calc(var(--r)*.5);cursor:pointer;white-space:nowrap;transition:color .15s,background .15s}.b-tab:hover{color:var(--text)}.b-tab.b-on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent2)}"),
     (&["table"], ".b-table{overflow-x:auto;margin:18px 0;border:1px solid color-mix(in srgb,var(--text) 8%,transparent);border-radius:var(--r);background:var(--panel)}.b-table table{width:100%;min-width:calc(var(--cols)*112px);border-collapse:collapse;font-size:14px}.b-table th{text-align:left;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600;padding:14px 18px;border-bottom:1px solid color-mix(in srgb,var(--text) 8%,transparent);white-space:nowrap}.b-table td{padding:13px 18px;border-bottom:1px solid color-mix(in srgb,var(--text) 6%,transparent);vertical-align:middle}.b-table tbody tr:last-child td{border-bottom:0}.b-table tbody tr{transition:background .15s}.b-table tbody tr:hover{background:color-mix(in srgb,var(--text) 4%,transparent)}.b-table tr.b-on td:first-child{color:var(--accent2);font-weight:600}.b-cell-end{text-align:right;white-space:nowrap}.b-cell-end>*{margin:0 0 0 8px;vertical-align:middle}"),
     (&["narrow"], ".b-page.b-narrow.b-narrow{width:min(660px,92vw)}.b-narrow .b-card{padding:20px 22px;margin:12px 0}.b-narrow .b-card:hover{transform:none}"),
     (&["side"], "body.b-side{display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:1fr auto}.b-side .b-brand{grid-row:1/3;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:26px;padding:26px 14px;border-bottom:0;border-right:1px solid color-mix(in srgb,var(--text) 8%,transparent);position:sticky;top:0;height:100vh;background:color-mix(in srgb,var(--panel) 55%,var(--bg))}.b-side .b-brand b{padding:0 12px}.b-side .b-nav{flex-direction:column;gap:4px}.b-side .b-nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:calc(var(--r)*.6);font-size:14px;letter-spacing:0;transition:color .15s,background .15s}.b-side .b-nav a:hover{background:color-mix(in srgb,var(--text) 5%,transparent);color:var(--text)}.b-side .b-nav a.on{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent2)}.b-nav a.on .b-fill{fill:currentColor}.b-side .b-page{grid-column:2;width:min(1100px,100% - 64px);padding-top:40px}.b-side .b-footer{grid-column:2}@media(max-width:760px){body.b-side{display:flex;padding-bottom:70px}.b-side .b-brand{position:static;height:auto;flex-direction:row;justify-content:center;padding:16px;border-right:0;border-bottom:1px solid color-mix(in srgb,var(--text) 8%,transparent)}.b-side .b-nav{position:fixed;left:0;right:0;bottom:0;z-index:5;flex-direction:row;justify-content:space-around;gap:0;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid color-mix(in srgb,var(--text) 10%,transparent)}.b-side .b-nav a{flex-direction:column;gap:4px;font-size:11px;padding:6px 10px}.b-side .b-page{width:92vw;padding-top:28px}}"),
-    (&["toast"], "#b-toasts{position:fixed;inset:auto 0 22px 0;margin:0 auto;border:0;background:none;padding:0 12px;overflow:visible;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;width:min(520px,100vw)}#b-toasts:not(:popover-open){display:none}.b-toast{pointer-events:auto;display:flex;align-items:center;gap:18px;background:var(--text);color:var(--bg);font-size:14px;line-height:1.45;padding:12px 18px;border-radius:calc(var(--r)*.75);box-shadow:0 14px 44px rgba(0,0,0,.38);animation:b-rise .26s cubic-bezier(.2,.8,.2,1);transition:opacity .18s,transform .18s}.b-toast button{background:none;border:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px 2px}.b-toast.b-gone{opacity:0;transform:translateY(8px)}@keyframes b-rise{from{opacity:0;transform:translateY(16px)}}@media(max-width:760px){.b-side #b-toasts{bottom:86px}}"),
+    (&["toast"], "#b-toasts{position:fixed;inset:auto 0 calc(22px + env(safe-area-inset-bottom)) 0;margin:0 auto;border:0;background:none;padding:0 12px;overflow:visible;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;width:min(520px,100vw)}#b-toasts:not(:popover-open){display:none}.b-toast{pointer-events:auto;display:flex;align-items:center;gap:18px;background:var(--text);color:var(--bg);font-size:14px;line-height:1.45;padding:12px 18px;border-radius:calc(var(--r)*.75);box-shadow:0 14px 44px rgba(0,0,0,.38);animation:b-rise .26s cubic-bezier(.2,.8,.2,1);transition:opacity .18s,transform .18s}.b-toast button{background:none;border:0;font:inherit;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px 2px}.b-toast.b-gone{opacity:0;transform:translateY(8px)}@keyframes b-rise{from{opacity:0;transform:translateY(16px)}}@media(max-width:760px){.b-side #b-toasts{bottom:86px}}"),
     (&["skeleton"], ".b-skeleton>div{background:var(--panel);border:1px solid color-mix(in srgb,var(--text) 8%,transparent);border-radius:var(--r);padding:26px;margin:16px 0}.b-skeleton i{display:block;height:12px;border-radius:6px;margin:12px 0;width:92%;background:linear-gradient(90deg,color-mix(in srgb,var(--text) 7%,transparent) 30%,color-mix(in srgb,var(--text) 15%,transparent) 50%,color-mix(in srgb,var(--text) 7%,transparent) 70%) 0/300% 100%;animation:b-shine 1.5s linear infinite}.b-skeleton i:first-child{width:34%;margin-top:0}.b-skeleton i:last-child{width:64%;margin-bottom:0}@keyframes b-shine{from{background-position:100% 0}to{background-position:-50% 0}}"),
     (&["menu"], ".b-menu{display:inline-flex}.b-pop{position:fixed;margin:0;inset:auto;min-width:190px;max-width:calc(100vw - 16px);padding:6px;background:var(--panel);color:var(--text);border:1px solid color-mix(in srgb,var(--text) 13%,transparent);border-radius:calc(var(--r)*.75);box-shadow:0 18px 50px rgba(0,0,0,.35)}.b-pop:popover-open{animation:b-drop .16s cubic-bezier(.2,.8,.2,1)}@keyframes b-drop{from{transform:translateY(-6px) scale(.98)}}.b-pop .b-btn,.b-pop .b-link{display:flex;width:100%;justify-content:flex-start;gap:12px;background:none;box-shadow:none;border:0;color:var(--text);font-weight:500;font-size:14px;letter-spacing:0;padding:10px 12px;border-radius:calc(var(--r)*.5);transform:none;text-decoration:none}.b-pop .b-btn:hover,.b-pop .b-btn:focus-visible,.b-pop .b-link:hover,.b-pop .b-link:focus-visible{background:color-mix(in srgb,var(--text) 8%,transparent);outline:none;box-shadow:none}.b-pop .b-divider{margin:6px 0}.b-pop .b-text{margin:4px 12px;font-size:13px}"),
     (&["photo"], ".b-photo{position:relative;cursor:pointer}.b-photo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}.b-photo:focus-within{outline:2px solid var(--accent2);outline-offset:3px}.b-photo:has(input:disabled){opacity:.45}"),
@@ -165,6 +188,8 @@ struct Builder<'a> {
     /// The icons the app uses, so only those are shipped.
     icons: BTreeSet<&'static str>,
     uses_each: bool,
+    /// True while filling a gallery, whose pictures are buttons.
+    gallery: bool,
 }
 
 impl Block {
@@ -204,6 +229,11 @@ impl Block {
             let _ = write!(self.update, "if({}){{{}}}", c, again);
         }
     }
+}
+
+/// A piece of the runtime without its comments.
+fn lean(code: &str) -> String {
+    code.lines().filter(|l| !l.starts_with("//")).flat_map(|l| [l, "\n"]).collect()
 }
 
 fn esc(s: &str) -> String {
@@ -477,6 +507,10 @@ impl<'a> Builder<'a> {
         }
     }
 
+    fn maybe(&self, name: &str, e: Option<&Ex>) -> String {
+        e.map_or(String::new(), |e| self.attr(name, e))
+    }
+
     fn live_attr(&self, b: &mut Block, name: &str, e: &Ex, url: bool) {
         if matches!(e.kind, Ek::Str(_)) {
             return;
@@ -495,8 +529,8 @@ impl<'a> Builder<'a> {
             self.used.insert("quiet");
             out.push_str(" b-quiet");
         }
-        for word in el.styles.iter().filter(|w| !matches!(**w, "secret" | "bars" | "trend")) {
-            self.used.insert("style");
+        for word in el.styles.iter().filter(|w| !matches!(**w, "secret" | "bars" | "trend" | "auto" | "loop")) {
+            self.used.insert(if *word == "reveal" { "reveal" } else { "style" });
             out.push_str(" b-");
             out.push_str(word);
         }
@@ -514,6 +548,10 @@ impl<'a> Builder<'a> {
 
     /// What `as` names, when it changes, and the link that covers a whole card.
     fn extras(&mut self, el: &El, b: &mut Block) {
+        if el.styles.contains(&"reveal") {
+            let n = self.node(b, None);
+            let _ = write!(b.init, "$reveal({n});");
+        }
         if let Some(same) = &el.same {
             self.live_attr(b, "data-as", same, false);
         }
@@ -604,7 +642,9 @@ impl<'a> Builder<'a> {
             }
             "grid" => {
                 let cols = el.number.unwrap_or(3);
-                b.open("div", &format!(" class=\"b-grid\" style=\"grid-template-columns:repeat({cols},1fr)\""));
+                let class = self.class(el, "b-grid");
+                b.open("div", &format!("{class} style=\"grid-template-columns:repeat({cols},1fr)\""));
+                self.extras(el, b);
                 self.views(&el.view, b);
                 b.close("div");
             }
@@ -622,7 +662,9 @@ impl<'a> Builder<'a> {
                 b.close("div");
             }
             "list" => {
-                b.open("ul", " class=\"b-list\"");
+                let class = self.class(el, "b-list");
+                b.open("ul", &class);
+                self.extras(el, b);
                 self.views(&el.view, b);
                 b.close("ul");
             }
@@ -653,7 +695,9 @@ impl<'a> Builder<'a> {
                 b.close("div");
             }
             "verse" => {
-                b.open("blockquote", " class=\"b-verse\"");
+                let class = self.class(el, "b-verse");
+                b.open("blockquote", &class);
+                self.extras(el, b);
                 self.text_with(b, &el.texts[0], "\u{201c}", "\u{201d}");
                 if let Some(r) = el.texts.get(1) {
                     b.open("cite", "");
@@ -663,6 +707,11 @@ impl<'a> Builder<'a> {
                 b.close("blockquote");
             }
             "image" => {
+                // In a gallery a picture opens to fill the screen.
+                let button = std::mem::take(&mut self.gallery);
+                if button {
+                    b.open("button", " type=\"button\"");
+                }
                 let attrs = format!(
                     "{} loading=\"lazy\"{}{}",
                     self.class(el, "b-img"),
@@ -674,6 +723,170 @@ impl<'a> Builder<'a> {
                 self.live_attr(b, "alt", &el.texts[1], false);
                 self.extras(el, b);
                 b.close("");
+                if button {
+                    b.close("button");
+                    self.gallery = true;
+                }
+            }
+            "video" | "audio" => {
+                let video = el.kind == "video";
+                for icon in ["play", "pause", "replay"] {
+                    self.icons.insert(icon);
+                }
+                self.used.insert("icon");
+                let (address, title) = (&el.texts[0], &el.texts[1]);
+                let class = self.class(el, if video { "b-video" } else { "b-audio" });
+                let (art, by) = (el.poster.as_ref(), el.texts.get(2));
+                b.open("div", &format!("{class} role=\"group\"{}{}{}", self.attr("aria-label", title), self.maybe("data-art", art), self.maybe("data-by", by)));
+                self.live_attr(b, "aria-label", title, false);
+                for (name, e) in [("data-art", art), ("data-by", by)] {
+                    if let Some(e) = e {
+                        self.live_attr(b, name, e, name == "data-art");
+                    }
+                }
+                let n = self.node(b, None);
+                self.extras(el, b);
+                let has = |w: &str| el.styles.iter().any(|s| *s == w);
+                let again = if has("loop") { " loop" } else { "" };
+                if video {
+                    for icon in ["volume", "volume-off", "expand"] {
+                        self.icons.insert(icon);
+                    }
+                    b.open("video", &format!(" playsinline preload=\"none\"{again}{}{}", self.attr("src", address), self.maybe("poster", art)));
+                    self.live_attr(b, "src", address, true);
+                    if let Some(art) = art {
+                        self.live_attr(b, "poster", art, true);
+                    }
+                } else {
+                    self.icons.extend(["music", "x"]);
+                    if let Some(art) = art {
+                        b.open("img", &format!(" class=\"b-a-art\" alt=\"\" loading=\"lazy\"{}", self.attr("src", art)));
+                        self.live_attr(b, "src", art, true);
+                        b.close("");
+                    } else {
+                        b.open("span", " class=\"b-a-art\"");
+                        self.svg(b, "music");
+                        b.close("span");
+                    }
+                    b.open("div", " class=\"b-a-name\"");
+                    b.open("b", "");
+                    self.text(b, title);
+                    b.close("b");
+                    if let Some(by) = by {
+                        b.open("span", "");
+                        self.text(b, by);
+                        b.close("span");
+                    }
+                    b.close("div");
+                    b.open("audio", &format!(" preload=\"none\"{again}{}", self.attr("src", address)));
+                    self.live_attr(b, "src", address, true);
+                }
+                let m = self.node(b, None);
+                if let Some(words) = &el.captions {
+                    self.icons.insert("captions");
+                    b.open("track", &format!(" kind=\"captions\" label=\"Captions\"{}", self.attr("src", words)));
+                    self.live_attr(b, "src", words, true);
+                    b.close("");
+                }
+                b.close(el.kind);
+                if video {
+                    b.open("div", " class=\"b-v-name\" aria-hidden=\"true\"");
+                    self.text(b, title);
+                    b.close("div");
+                }
+                let _ = write!(b.init, "$play({n},{m},{});", has("auto") as u8);
+                b.close("div");
+            }
+            "gallery" => {
+                self.icons.extend(["x", "arrow-left", "arrow-right"]);
+                self.used.extend(["icon", "image"]);
+                let class = self.class(el, "b-gallery");
+                b.open("div", &class);
+                self.extras(el, b);
+                let n = self.node(b, None);
+                let was = std::mem::replace(&mut self.gallery, true);
+                self.views(&el.view, b);
+                self.gallery = was;
+                b.close("div");
+                let _ = write!(b.init, "$gallery({n},{});", el.number.unwrap_or(0));
+            }
+            "reached" => {
+                b.open("div", " style=\"height:1px\" aria-hidden=\"true\"");
+                let n = self.node(b, None);
+                let _ = write!(b.init, "$reached({n},()=>{{{}}});", self.handler(el.action.as_ref().expect("checked")));
+                b.close("div");
+            }
+            "search" => {
+                // The words on the button, and the ones where people type.
+                let (label, hint) = (&el.texts[0], el.texts.last().expect("checked"));
+                let list = self.id("b-f");
+                b.open("button", &format!(" type=\"button\" class=\"b-find\" aria-haspopup=\"dialog\"{}", self.attr("aria-label", label)));
+                self.live_attr(b, "aria-label", label, false);
+                let button = self.node(b, None);
+                self.svg(b, "search");
+                b.open("span", "");
+                self.text(b, label);
+                b.close("span");
+                b.open("kbd", " aria-hidden=\"true\"");
+                b.close("kbd");
+                b.close("button");
+                b.open("dialog", &format!(" class=\"b-palette\"{}", self.attr("aria-label", label)));
+                self.live_attr(b, "aria-label", label, false);
+                let box_ = self.node(b, None);
+                b.open("div", " class=\"b-q\"");
+                self.svg(b, "search");
+                b.open(
+                    "input",
+                    &format!(" type=\"search\" role=\"combobox\" aria-expanded=\"true\" aria-autocomplete=\"list\" aria-controls=\"{list}\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" enterkeyhint=\"go\"{}{}", self.attr("placeholder", hint), self.attr("aria-label", hint)),
+                );
+                self.live_attr(b, "placeholder", hint, false);
+                self.live_attr(b, "aria-label", hint, false);
+                let field = self.node(b, None);
+                b.close("");
+                b.open("button", " type=\"button\" aria-label=\"Close\"");
+                b.open("kbd", "");
+                b.html.push_str("Esc");
+                b.close("kbd");
+                self.svg(b, "x");
+                b.close("button");
+                b.close("div");
+                b.open("div", &format!(" class=\"b-results\" role=\"listbox\" id=\"{list}\"{}", self.attr("aria-label", label)));
+                self.live_attr(b, "aria-label", label, false);
+                let results = self.node(b, None);
+                self.views(&el.view, b);
+                b.close("div");
+                b.open("p", " class=\"b-none\" role=\"status\" hidden");
+                let none = self.node(b, None);
+                b.html.push_str("Nothing found. Try fewer letters or another word.");
+                b.close("p");
+                b.close("dialog");
+                let _ = write!(b.init, "$search({button},{box_},{field},{results},{none});");
+            }
+            "result" => {
+                let tag = if let Some(st) = &el.action {
+                    b.open("button", " type=\"button\" class=\"b-result\" role=\"option\" tabindex=\"-1\"");
+                    let n = self.node(b, None);
+                    let _ = write!(b.init, "{n}.onclick=()=>{{{}}};", self.handler(st));
+                    "button"
+                } else {
+                    let href = el.href.as_ref().expect("checked");
+                    b.open("a", &format!(" class=\"b-result\" role=\"option\" tabindex=\"-1\"{}", self.attr("href", href)));
+                    self.live_attr(b, "href", href, true);
+                    "a"
+                };
+                // In front: its icon, or what is under it, such as an avatar.
+                if let Some(icon) = el.icon.or(if el.view.is_empty() { icons::find("search") } else { None }) {
+                    self.svg(b, icon);
+                }
+                self.views(&el.view, b);
+                b.open("span", "");
+                for (t, tag) in el.texts.iter().zip(["b", "small"]) {
+                    b.open(tag, "");
+                    self.text(b, t);
+                    b.close(tag);
+                }
+                b.close("span");
+                b.close(tag);
             }
             "spacer" => {
                 b.open("div", &format!(" style=\"height:{}px\"", el.number.unwrap_or(40)));
@@ -788,6 +1001,7 @@ impl<'a> Builder<'a> {
                 self.live_attr(b, "aria-label", title, false);
                 let n = self.node(b, None);
                 b.open("div", " class=\"b-dialog-head\"");
+                let head = self.node(b, None);
                 b.open("h3", "");
                 self.text(b, &el.texts[0]);
                 b.close("h3");
@@ -806,7 +1020,7 @@ impl<'a> Builder<'a> {
                 let (x, show) = (self.js.look(read, self.names), self.id("o"));
                 let _ = write!(
                     b.init,
-                    "const {show}=v=>{{if(v){{if(!{n}.open){n}.isConnected?{n}.showModal():setTimeout(()=>{{if(!{n}.open&&{n}.isConnected){n}.showModal()}})}}else if({n}.open){n}.close()}};{n}.onclose=()=>{{const $in=false;{}}};{n}.onclick=e=>{{if(e.target==={n}){n}.close()}};{close}.onclick=()=>{n}.close();",
+                    "const {show}=v=>{{if(v){{{n}.isConnected?$show({n}):setTimeout(()=>{{if({n}.isConnected)$show({n})}})}}else if({n}.open){n}.close()}};{n}.onclose=()=>{{const $in=false;{}}};{n}.onclick=e=>{{if(e.target==={n}){n}.close()}};{close}.onclick=()=>{n}.close();$sheet({n},{head});",
                     self.handler(write)
                 );
                 b.code(&Reads::of(read), &format!("{show}({x});"), &format!("{show}({x});"));
@@ -837,7 +1051,9 @@ impl<'a> Builder<'a> {
                 b.close("div");
             }
             "table" => {
-                b.open("div", " class=\"b-table\"");
+                let class = self.class(el, "b-table");
+                b.open("div", &class);
+                self.extras(el, b);
                 b.open("table", &format!(" style=\"--cols:{}\"", el.texts.len()));
                 b.open("thead", "");
                 b.open("tr", "");
@@ -969,7 +1185,9 @@ impl<'a> Builder<'a> {
             }
             "chart" => {
                 let title = &el.texts[0];
-                b.open("figure", " class=\"b-chart\"");
+                let class = self.class(el, "b-chart");
+                b.open("figure", &class);
+                self.extras(el, b);
                 let n = self.node(b, None);
                 b.open("figcaption", "");
                 self.text(b, title);
@@ -1202,6 +1420,7 @@ pub fn html(app: &App, program: &Program, options: &Options) -> String {
         used: BTreeSet::new(),
         icons: BTreeSet::new(),
         uses_each: false,
+        gallery: false,
     };
 
     let mut pages_html = String::new();
@@ -1252,7 +1471,7 @@ pub fn html(app: &App, program: &Program, options: &Options) -> String {
     if let Some(g) = look_cell {
         // The app's own choice of light or dark goes in front of the device's.
         pages_js.push(format!(
-            "(()=>{{const h=document.documentElement,f=()=>{{{0}===\"Light\"||{0}===\"Dark\"?h.dataset.look={0}:delete h.dataset.look}};f();return()=>{{if($d{1}&{2})f()}}}})()",
+            "(()=>{{const h=document.documentElement,f=()=>{{{0}===\"Light\"||{0}===\"Dark\"?h.dataset.look={0}:delete h.dataset.look;for(const m of document.querySelectorAll(\"meta[name=theme-color]\"))m.content=h.dataset.look?getComputedStyle(h).getPropertyValue(\"--bg\"):m.dataset.is}};f();return()=>{{if($d{1}&{2})f()}}}})()",
             cells[g],
             g / 30,
             1u32 << (g % 30)
@@ -1268,7 +1487,10 @@ pub fn html(app: &App, program: &Program, options: &Options) -> String {
     }
     let matchers: Vec<String> = app.pages.iter().enumerate().filter_map(|(i, p)| matcher(i, &p.address, app, &cells)).collect();
     let router = if app.pages.len() > 1 { ROUTE.replace("/*MATCH*/", &matchers.join(",")) } else { String::new() };
-    let live = !pages_js.is_empty() || !run.is_empty() || app.base.is_some();
+    // Trying an app out keeps nothing on the device.
+    let keeps = app.installable && !options.trying;
+    let live = !pages_js.is_empty() || !run.is_empty() || app.base.is_some() || app.installable;
+    let can_install = app.cells.iter().position(|c| c.name == "canInstall" && app.installable);
 
     let mut script = String::new();
     if live {
@@ -1362,10 +1584,22 @@ pub fn html(app: &App, program: &Program, options: &Options) -> String {
                     let url = js.look(&c.value, &names);
                     let url = gate.map_or(url.clone(), |g| format!("({g}?{url}:\"\")"));
                     let _ = writeln!(values, "let {name}={{loading:true,failed:false,error:\"\",value:{empty}}};");
+                    // An installable app starts with what came last time, unless
+                    // the request says who is asking: that is not kept.
+                    let (begin, keep, calm) = if keeps {
+                        let k = quote(&format!("load {} ", c.name));
+                        (
+                            format!("const o=Object.keys(h).length?null:{k}+u,w=o&&$held.get(o);let had=0;if(w!==null)try{{{name}={{loading:false,failed:false,error:\"\",value:{r}(w)}};{m}had=f=1}}catch{{}}if(!had)"),
+                            "if(o)$held.put(o,v);".to_string(),
+                            "if(had&&e instanceof TypeError)return;".to_string(),
+                        )
+                    } else {
+                        Default::default()
+                    };
                     // Only the newest request may answer, and an empty address means there is nothing to load.
                     let _ = writeln!(
                         loads,
-                        "const $q{i}=(()=>{{let n=0,was;return()=>{{const u={url},h=$hd(u),key=u+\"\\n\"+JSON.stringify(h);if(key===was)return 0;was=key;const k=++n;if(u===\"\"){{{name}={{loading:false,failed:false,error:\"\",value:{empty}}};{m}return 1}}let f=0;if(!{name}.loading){{{name}={{...{name},loading:true}};{m}f=1}}fetch(u,{{headers:h}}).then($ans).then(a=>a.json()).then({r}).then(v=>{{if(k===n){{{name}={{loading:false,failed:false,error:\"\",value:v}};{m}$F()}}}},e=>{{if(k===n){{{name}={{...{name},loading:false,failed:true,error:$why(e)}};{m}$F()}}}});return f}}}})();"
+                        "const $q{i}=(()=>{{let n=0,was;return()=>{{const u={url},h=$hd(u),key=u+\"\\n\"+JSON.stringify(h);if(key===was)return 0;was=key;const k=++n;if(u===\"\"){{{name}={{loading:false,failed:false,error:\"\",value:{empty}}};{m}return 1}}let f=0;{begin}if(!{name}.loading){{{name}={{...{name},loading:true}};{m}f=1}}fetch(u,{{headers:h}}).then($ans).then(a=>a.json()).then({r}).then(v=>{{if(k===n){{{name}={{loading:false,failed:false,error:\"\",value:v}};{m}{keep}$F()}}}},e=>{{if(k===n){{{calm}{name}={{...{name},loading:false,failed:true,error:$why(e)}};{m}$F()}}}});return f}}}})();"
                     );
                     if let Some(changed) = changed {
                         let _ = write!(refetch, "if({changed})f|=$q{i}();");
@@ -1420,20 +1654,37 @@ pub fn html(app: &App, program: &Program, options: &Options) -> String {
             body.push_str("const $why=e=>e.p!==undefined?\"the data did not match: \"+(e.p.replace(/^\\./,\"\")||\"it\")+\" \"+e.message:e instanceof SyntaxError?\"the answer was not JSON\":e instanceof TypeError?\"could not reach the server\":e.message;\n");
         }
         let page_code = pages_js.join(",\n");
-        let toasts = app.base.is_some() || b.used.contains("photo") || [&functions, &page_code, &run].iter().any(|c| c.contains("$toast("));
+        let toasts = app.base.is_some() || app.installable || b.used.contains("photo") || [&functions, &page_code, &run].iter().any(|c| c.contains("$toast("));
         if toasts {
             b.used.insert("toast");
             body.push_str(TOAST);
         }
-        for (uses, code) in [("menu", MENU), ("photo", PHOTO), ("chart", CHART)] {
-            if b.used.contains(uses) {
-                body.push_str(code);
+        let parts = [
+            ("menu", MENU), ("photo", PHOTO), ("chart", CHART), ("audio", MINI), ("video", PLAY), ("audio", PLAY), ("gallery", GALLERY),
+            ("search", FIND), ("dialog", SHEET), ("reveal", REVEAL), ("reached", REACHED),
+        ];
+        for (i, (uses, code)) in parts.iter().enumerate() {
+            if b.used.contains(uses) && !parts[..i].iter().any(|p| p.1 == *code && b.used.contains(p.0)) {
+                body.push_str(&lean(code));
+            }
+        }
+        if keeps {
+            let _ = writeln!(body, "const $H={};", quote(&format!("{storage}held:")));
+            body.push_str(&lean(HELD));
+        }
+        if app.installable {
+            if can_install.is_some() || [&functions, &page_code, &run].iter().any(|c| c.contains("$install(")) {
+                body.push_str(INSTALL);
             }
         }
         if let Some(base) = &app.base {
             let _ = writeln!(body, "const $BU={},$BK={},$BS={};", quote(&base.address), quote(&base.key), quote(&format!("{storage}session")));
             let _ = writeln!(body, "const $C=[{}];", collections.join(","));
-            body.push_str(&BASE.replace("/*ONE*/", if base.one.is_some() { ONE } else { "" }));
+            let mut client = BASE.replace("/*ONE*/", if base.one.is_some() { ONE } else { "" });
+            for (at, code) in KEPT {
+                client = client.replace(at, if keeps { code } else { "" });
+            }
+            body.push_str(&lean(&client));
             if let Some((id, _)) = &base.one {
                 let _ = writeln!(
                     body,
@@ -1497,6 +1748,19 @@ pub fn html(app: &App, program: &Program, options: &Options) -> String {
         body.push_str(&run);
         if app.base.is_some() {
             body.push_str("$begin();\n");
+        }
+        if let Some(g) = can_install.filter(|_| !options.trying) {
+            let _ = writeln!(
+                body,
+                "const $can=v=>{{{}=v;{}$F()}};addEventListener(\"beforeinstallprompt\",e=>{{e.preventDefault();$ask=e;$can(true)}});addEventListener(\"appinstalled\",()=>$can(false));if($ios&&!navigator.standalone)$can(true);",
+                cells[g],
+                mark(g)
+            );
+        } else if body.contains("$can(") {
+            body.push_str("const $can=()=>{};\n");
+        }
+        if keeps {
+            body.push_str("if(\"serviceWorker\"in navigator&&/^https?:$/.test(location.protocol))addEventListener(\"load\",()=>navigator.serviceWorker.register(\"worker.js\").catch(()=>{}));\n");
         }
         if !synced.is_empty() {
             // Another tab of the same app saved something: follow it.
@@ -1569,9 +1833,26 @@ pub fn html(app: &App, program: &Program, options: &Options) -> String {
     if app.sidebar {
         css.push_str(STYLES.iter().find(|s| s.0 == ["side"]).expect("defined above").1);
     }
+    let mut head = format!("<link rel=\"icon\" href=\"{}\">\n", install::favicon(app));
+    let bar = |t: &Theme, when: &str| format!("<meta name=\"theme-color\" content=\"{0}\" data-is=\"{0}\"{when}>\n", t.colors[0]);
+    if let Some(light) = &app.light {
+        head.push_str(&bar(light, " media=\"(prefers-color-scheme:light)\""));
+        head.push_str(&bar(&app.theme, " media=\"(prefers-color-scheme:dark)\""));
+    } else {
+        head.push_str(&bar(&app.theme, ""));
+    }
+    if keeps {
+        let _ = write!(
+            head,
+            "<link rel=\"manifest\" href=\"app.webmanifest\">\n<link rel=\"apple-touch-icon\" href=\"icon-apple.png\">\n<meta name=\"mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-title\" content=\"{}\">\n",
+            esc(&install::short(&app.name))
+        );
+        css.push_str(".b-brand{padding-top:calc(20px + env(safe-area-inset-top))}");
+    }
+    let cover = if app.installable { ", viewport-fit=cover" } else { "" };
     let script = if script.is_empty() { String::new() } else { format!("<script>\n\"use strict\";\n{}</script>\n", script) };
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>{name}</title>\n<meta name=\"description\" content=\"{about}\">\n<meta property=\"og:title\" content=\"{name}\">\n<meta property=\"og:description\" content=\"{about}\">\n<meta property=\"og:type\" content=\"website\">\n<style>{css}</style>\n</head>\n{body}\n{sprite}<div class=\"b-brand\"><b>{brand}</b>{nav}</div>\n{pages_html}<footer class=\"b-footer\">Designed and Developed by <a href=\"https://BOLDStudios.io\">BOLD Studios</a>. Built with BOLD.</footer>\n{script}</body>\n</html>\n",
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0{cover}\">\n<title>{name}</title>\n<meta name=\"description\" content=\"{about}\">\n<meta property=\"og:title\" content=\"{name}\">\n<meta property=\"og:description\" content=\"{about}\">\n<meta property=\"og:type\" content=\"website\">\n{head}<style>{css}</style>\n</head>\n{body}\n{sprite}<div class=\"b-brand\"><b>{brand}</b>{nav}</div>\n{pages_html}<footer class=\"b-footer\">Designed and Developed by <a href=\"https://BOLDStudios.io\">BOLD Studios</a>. Built with BOLD.</footer>\n{script}</body>\n</html>\n",
         name = esc(&app.name),
         about = esc(&about),
         brand = esc(&app.name.to_uppercase()),

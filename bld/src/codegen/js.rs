@@ -480,6 +480,7 @@ impl<'a> Js<'a> {
                     Host::ChangePassword => "$account.change",
                     Host::Rename => "$account.rename",
                     Host::One => "$account.one",
+                    Host::Install => "$install",
                 };
                 format!("{}({})", name, args.join(","))
             }

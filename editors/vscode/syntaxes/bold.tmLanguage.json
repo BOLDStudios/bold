@@ -245,6 +245,24 @@
           }
         },
         {
+          "begin": "^\\s*(app)\\b(?=\\s*\")",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            }
+          },
+          "patterns": [
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\b(icon|installable)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
           "match": "^\\s*(app|theme|layout|data|server|state|derive)\\b(?!\\s*[=(.\\[])",
           "captures": {
             "1": {
@@ -337,7 +355,7 @@
       ]
     },
     "element": {
-      "begin": "^\\s*(hero|section|grid|row|column|card|list|item|title|subtitle|heading|text|stat|verse|image|spacer|avatar|badge|divider|icon|button|link|cta|input|area|check|select|option|tabs|table|line|dialog|slot|chart|point|progress|photo|menu|skeleton)\\b(?!\\s*[=(.\\[])",
+      "begin": "^\\s*(hero|section|grid|row|column|card|list|item|title|subtitle|heading|text|stat|verse|image|spacer|avatar|badge|divider|icon|button|link|cta|input|area|check|select|option|tabs|table|line|dialog|slot|chart|point|progress|photo|menu|skeleton|video|audio|gallery|search|result|reached)\\b(?!\\s*[=(.\\[])",
       "end": "$",
       "beginCaptures": {
         "1": {
@@ -364,7 +382,7 @@
         },
         {
           "name": "keyword.other.clause.bold",
-          "match": "\\b(goto|from|bind|do|active|disabled|quiet|plain|bright|small|strong|center|spread|end|tight|top|secret|icon|round|at|of|as|bars|trend)\\b"
+          "match": "\\b(goto|from|bind|do|active|disabled|quiet|plain|bright|small|strong|center|spread|end|tight|top|secret|icon|round|at|of|as|bars|trend|poster|captions|auto|loop|reveal)\\b"
         },
         {
           "include": "#code"

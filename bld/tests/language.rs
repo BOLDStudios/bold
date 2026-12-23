@@ -67,7 +67,7 @@ fn every_example_compiles() {
         }
         let whole = bundle::gather(&path.to_string_lossy(), &mut |f| fs::read_to_string(f).map_err(|e| e.to_string()));
         let whole = whole.unwrap_or_else(|e| panic!("{}: {:?}", path.display(), e.1));
-        let options = Options { base: Some("/__base".into()), runs: vec![] };
+        let options = Options { base: Some("/__base".into()), ..Options::default() };
         let issues = if bld::app::is_app(&whole.text) { build_with(&whole.text, &options).err() } else { check(&whole.text).err() };
         assert_eq!(issues, None, "{}", path.display());
     }
@@ -444,7 +444,7 @@ fn pages_with_values_in_their_address_are_checked() {
 fn accounts_and_shared_data_are_checked() {
     let top = "app \"A\"\nbase \"dev\"\nstruct Note { id: String, owner: String, text: String }\ncollection notes of Note\nshared all from notes\n";
     let app = |rest: &str| format!("{top}{rest}page Home at \"/\"\n  text \"{{all.value.length()}}\"\n");
-    let stand_in = |source: &str| build_with(source, &Options { base: Some("/__base".into()), runs: vec![] });
+    let stand_in = |source: &str| build_with(source, &Options { base: Some("/__base".into()), ..Options::default() });
     #[track_caller]
     fn says(result: Result<bld::app::Built, Vec<bld::Issue>>, line: usize, what: &str) {
         let all = result.err().unwrap_or_default();
@@ -492,6 +492,59 @@ fn the_newer_elements_are_checked() {
     let html = build(&app("skeleton 4\n  chart \"T\" trend\n    point \"<b>\" at n")).unwrap().html;
     assert_eq!(html.matches("<i></i><i></i><i></i>").count(), 4);
     assert!(!html.contains("\"<b>\""), "{html}");
+}
+
+#[test]
+fn film_pictures_and_search_are_checked() {
+    let app = |line: &str| format!("{}  {}\n", APP, line);
+    refuses(&app("video \"a.mp4\""), 9, "video takes 2 text(s) in quotes, found 1");
+    refuses(&app("video \"javascript:alert(1)\" \"x\""), 9, "is not a web address this app may open");
+    refuses(&app("video \"a.mp4\" \"x\" poster \"javascript:alert(1)\""), 9, "is not a web address this app may open");
+    refuses(&app("video \"a.mp4\" \"x\" captions 4"), 9, "captions takes the address of a .vtt file in quotes, found Int");
+    refuses(&app("audio \"a.mp3\" \"x\" captions \"a.vtt\""), 9, "audio does not take captions");
+    refuses(&app("audio \"a.mp3\" \"x\" auto"), 9, "audio does not take auto");
+    refuses(&app("gallery\n    text \"a\""), 10, "a gallery holds image lines, found text");
+    refuses(&app("gallery 0\n    image \"a.jpg\""), 9, "gallery takes a number from 1 to 60");
+    refuses(&app("result \"x\" goto Home"), 9, "result goes inside a search");
+    refuses(&app("search \"x\"\n    button \"a\" do n = 1"), 10, "a search holds result lines, found button");
+    refuses(&app("search \"x\"\n    result \"a\""), 10, "a result opens something");
+    refuses(&app("reached"), 9, "reached needs something to do");
+    refuses(&app("card \"x\" as \"y\" reveal"), 9, "Use one of them");
+    refuses(&app("button \"x\" reveal do n = 1"), 9, "button does not take reveal");
+    refuses(&format!("{APP}search \"a\"\nsearch \"b\"\n"), 10, "one search beside its pages");
+    refuses(&format!("{APP}search \"a\"\nkey \"mod+k\" do n = 1\n"), 10, "mod+k opens the search of this app");
+    build(&app("image \"a.jpg\" \"on its own\"\n  gallery\n    if n > 0\n      image \"b.jpg\" \"{n}\"")).unwrap();
+    // A page without any of it carries none of it.
+    let plain = build(&app("image \"a.jpg\" \"x\"")).unwrap().html;
+    for part in ["$play", "$gallery", "$search", "$reveal", "$held", "serviceWorker", "b-video", "b-light"] {
+        assert!(!plain.contains(part), "{part} is in a page that does not use it");
+    }
+    // One player, however many films and songs.
+    let both = build(&app("video \"a.mp4\" \"x\"\n  audio \"a.mp3\" \"y\"")).unwrap().html;
+    assert_eq!(both.matches("const $play=").count(), 1);
+}
+
+#[test]
+fn installable_apps_are_checked() {
+    let app = |first: &str, line: &str| format!("app {first}\npage Home at \"/\"\n  {line}\n");
+    refuses(&app("\"A\" icon \"hearts\"", "text \"x\""), 1, "there is no icon named hearts. Did you mean heart");
+    refuses(&app("\"A\" quiet", "text \"x\""), 1, "app does not take quiet. It takes icon and installable");
+    refuses(&app("\"A\"", "button \"x\" do installApp()"), 3, "installApp() works once the app may be installed");
+    refuses(&app("\"A\" installable", "text \"{installApp()}\""), 3, "installApp works inside an action, or after do");
+    refuses(&app("\"A\" installable", "button \"x\" do canInstall = true"), 3, "canInstall is true while this device can install the app");
+    refuses(&format!("app \"A\" installable\nstate canInstall = 1\npage Home at \"/\"\n  text \"x\"\n"), 2, "already has a state called canInstall");
+    // Both stay free for apps that are not installable.
+    build("app \"A\"\nstate canInstall = 1\naction installApp() { canInstall = 2 }\npage Home at \"/\"\n  button \"{canInstall}\" do installApp()\n").unwrap();
+    let source = app("\"Été 2026\" \"Summer\" installable", "text \"x\"");
+    let files = |s: &str| build_with(s, &Options { files: true, ..Options::default() }).unwrap().files;
+    let made = files(&source);
+    let names: Vec<&str> = made.iter().map(|f| f.0.as_str()).collect();
+    assert_eq!(names, ["app.webmanifest", "icon-192.png", "icon-512.png", "icon-full.png", "icon-apple.png", "worker.js"]);
+    assert!(made[1..5].iter().all(|f| f.1.starts_with(b"\x89PNG") && f.1.len() < 60_000));
+    // The same source gives the same files, and any change a new version.
+    assert_eq!(made, files(&source));
+    assert_ne!(made[5], files(&source.replace("\"x\"", "\"y\""))[5]);
+    assert!(build(&source).unwrap().files.is_empty());
 }
 
 #[test]

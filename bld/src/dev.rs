@@ -116,7 +116,7 @@ fn stand_in(file: &Path, body: &str, token: Option<&str>) -> (&'static str, Stri
     let mut store = read(&kept)
         .or_else(|| read(&file.with_extension("sample.json")).map(|s| standin::fresh(&s, since.as_millis() as i64)))
         .unwrap_or(Json::Null);
-    let options = Options { base: Some(BASE.into()), runs: vec![] };
+    let options = Options { base: Some(BASE.into()), ..Options::default() };
     let collections = crate::gather(file).ok().and_then(|b| bld::build_with(&b.text, &options).ok()).map_or(vec![], |b| b.collections);
     let random = standin::random(since.as_nanos() as u64 ^ (std::process::id() as u64) << 32);
     let req = standin::Request { body, token, now: since.as_millis() as i64, random: &random };
@@ -148,7 +148,7 @@ fn page(file: &Path, live: bool) -> String {
             return problems(&lines, &reload);
         }
     };
-    let options = Options { base: if live { None } else { Some(BASE.into()) }, runs: crate::runs(&source) };
+    let options = Options { base: if live { None } else { Some(BASE.into()) }, runs: crate::runs(&source), trying: true, files: false };
     match bld::build_with(&source.text, &options) {
         Ok(b) => {
             println!("built \"{}\"", b.name);

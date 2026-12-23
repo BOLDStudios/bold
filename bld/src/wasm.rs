@@ -110,7 +110,7 @@ fn call(r: &Json) -> String {
             format!("[{}]", all.join(","))
         }
         "base" => {
-            let options = app::Options { base: Some(STAND_IN.into()), runs: vec![] };
+            let options = app::Options { base: Some(STAND_IN.into()), ..Default::default() };
             let collections = gather().ok().and_then(|b| crate::build_with(&b.text, &options).ok()).map_or(vec![], |b| b.collections);
             let mut store = r.get("store").cloned().unwrap_or(Json::Null);
             let whole = |k: &str| r.get(k).and_then(Json::whole).unwrap_or(0);
@@ -140,7 +140,7 @@ fn build(b: &Bundle, stand_in: bool) -> String {
     };
     if app::is_app(&b.text) {
         let runs = b.runs().into_iter().map(|(at, f, line)| (at, b.files[f].clone(), line)).collect();
-        return match crate::build_with(&b.text, &app::Options { base: stand_in.then(|| STAND_IN.into()), runs }) {
+        return match crate::build_with(&b.text, &app::Options { base: stand_in.then(|| STAND_IN.into()), runs, trying: stand_in, files: false }) {
             Ok(a) => {
                 let pages: Vec<String> = a.pages.iter().map(|p| quote(p)).collect();
                 let kept: Vec<String> = a

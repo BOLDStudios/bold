@@ -408,6 +408,31 @@ The second page has a value in its address, so every prayer has its own link to 
 
 While you build, `base "dev"` keeps everything on your own computer. To open it to the world, make a database at boldstudios.io/base, put its publishable key in place of dev, run `bld base push`, and publish what `bld build` makes.
 
+### Put it on a phone
+
+    app "My Album" "Songs and pictures from the road." icon "music" installable
+
+    page Home at "/" icon "home"
+      heading "Tonight"
+      audio "breath.mp3" "Take a Breath" "Brett Raio" poster "breath.jpg"
+      video "opening.mp4" "Opening night" poster "opening.jpg" captions "opening.vtt"
+      gallery 4 reveal
+        image "one.jpg" "The hall, an hour before doors"
+        image "two.jpg" "Sound check"
+        image "three.jpg" "The first song"
+        image "four.jpg" "Outside, after"
+      if canInstall
+        button "Get the app" icon "download" do installApp()
+
+    page Dates at "/dates" icon "calendar"
+      text "Berlin, 4 January"
+
+    search "Search" "Search this album"
+      result "Take a Breath" "Song" icon "music" goto Home
+      result "Berlin" "4 January" icon "calendar" goto Dates
+
+One word, installable, makes this an app for a phone or a computer. It gets an icon, a window of its own, and it opens without a connection. The player, the pictures that fill the screen and the search that opens with Command and K are each one line. Put your own files next to the page, run `bld build`, and publish the folder it makes.
+
 ### Split it up
 
     import "cards.bold"

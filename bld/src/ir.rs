@@ -87,6 +87,8 @@ pub enum Host {
     Rename,
     /// Sign in with BOLD One.
     One,
+    /// Offer to put the app on this device.
+    Install,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

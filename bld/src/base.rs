@@ -14,7 +14,7 @@ use std::process::{Command, Stdio};
 
 pub fn command(file: &str, push: bool, site: Option<&str>) {
     let source = crate::open(file);
-    let options = Options { base: Some("dev".into()), runs: vec![] };
+    let options = Options { base: Some("dev".into()), ..Options::default() };
     let app = bld::build_with(&source.text, &options).unwrap_or_else(|e| crate::report(&source, &e));
     if app.collections.is_empty() {
         crate::fail(&format!("{} has no collections. Add one, such as: collection posts of Post", file));

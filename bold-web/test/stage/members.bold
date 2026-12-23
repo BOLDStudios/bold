@@ -1,0 +1,23 @@
+app "BOLD Members" installable
+base "bb_pk_test_0123456789abcdefghijklmn"
+struct Note { id: String, body: String }
+collection notes of Note
+  read owner
+  write members
+shared mine from notes take 20
+state email = ""
+state word = ""
+
+page Home at "/"
+  if account.signedIn
+    text "Hello {account.name}"
+    if mine.loading
+      skeleton 2
+    else
+      each n in mine.value by n.id
+        text "Note: {n.body}"
+    button "Sign out" do signOut()
+  else
+    input "Email" bind email
+    input "Password" bind word secret
+    button "Sign in" do signIn(email, word)

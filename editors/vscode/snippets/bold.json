@@ -175,5 +175,45 @@
       "import \"${1:cards}.bold\"$0"
     ],
     "description": "Use what is in another file"
+  },
+  "Video": {
+    "prefix": "video",
+    "body": [
+      "video \"${1:clip.mp4}\" \"${2:Title}\" poster \"${3:clip.jpg}\" captions \"${4:clip.vtt}\"$0"
+    ],
+    "description": "A film with a player of its own"
+  },
+  "Audio": {
+    "prefix": "audio",
+    "body": [
+      "audio \"${1:song.mp3}\" \"${2:Title}\" \"${3:By}\" poster \"${4:cover.jpg}\"$0"
+    ],
+    "description": "A song or a talk"
+  },
+  "Gallery": {
+    "prefix": "gallery",
+    "body": [
+      "gallery ${1:4}",
+      "  each ${2:p} in ${3:photos}",
+      "    image \"{${2:p}.address}\" \"{${2:p}.about}\""
+    ],
+    "description": "Pictures together, which open to fill the screen"
+  },
+  "Search": {
+    "prefix": "search",
+    "body": [
+      "search \"Search\" \"${1:Search people and posts}\"",
+      "  each ${2:item} in ${3:items} by ${2:item}.id",
+      "    result \"{${2:item}.${4:name}}\" goto ${5:Page}(${2:item}.id)"
+    ],
+    "description": "Find anything in the app, with Command or Ctrl and K"
+  },
+  "Install button": {
+    "prefix": "install",
+    "body": [
+      "if canInstall",
+      "  button \"${1:Get the app}\" icon \"download\" do installApp()"
+    ],
+    "description": "Offer an installable app to this device"
   }
 }

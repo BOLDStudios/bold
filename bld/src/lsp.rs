@@ -209,7 +209,7 @@ fn whole(uri: &str, open: &Open) -> Option<Result<Bundle, (Bundle, Vec<bundle::G
 }
 
 fn problems(text: &str) -> Vec<Issue> {
-    let options = bld::app::Options { base: Some("dev".into()), runs: vec![] };
+    let options = bld::app::Options { base: Some("dev".into()), ..Default::default() };
     let result = if bld::app::is_app(text) { bld::build_with(text, &options).map(|_| ()) } else { bld::check(text).map(|_| ()) };
     result.err().unwrap_or_default()
 }

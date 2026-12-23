@@ -1,10 +1,10 @@
 # BOLD Language Specification
 
-Version 1.5. BOLD is the in-house programming language of BOLD Ventures. Always capitalized. Never suffixed: it is not BOLD Lang, BOLD Code, or BOLD Tech. It is BOLD.
+Version 1.6. BOLD is the in-house programming language of BOLD Ventures. Always capitalized. Never suffixed: it is not BOLD Lang, BOLD Code, or BOLD Tech. It is BOLD.
 
 ## Identity
 
-Official name: BOLD. File extension: .bold, used universally for all source files. CLI and compiler binary: bld, built completely in Rust, distributed as a single native executable with no runtime dependencies. Primary commands: `bld run <file>.bold` executes a program, `bld build <file>.bold` turns an app into one HTML file (or a program into JavaScript), `bld dev <file>.bold` serves an app, reloads it on every save and gives it a small data server and a stand-in for BOLD Base to build against (`--live` uses the real one), `bld check <file>.bold` compiles and reports diagnostics without running, `bld fmt <file>.bold` formats source in place, `bld base <file>.bold` lists the shared data an app keeps and `bld base push` sets it up, and `bld lsp` is the language server that editors start for problems, completion and explanations as you type.
+Official name: BOLD. File extension: .bold, used universally for all source files. CLI and compiler binary: bld, built completely in Rust, distributed as a single native executable with no runtime dependencies. Primary commands: `bld run <file>.bold` executes a program, `bld build <file>.bold` turns an app into one HTML file, with the icons and the offline part beside it if the app is installable (or a program into JavaScript), `bld dev <file>.bold` serves an app, reloads it on every save and gives it a small data server and a stand-in for BOLD Base to build against (`--live` uses the real one), `bld check <file>.bold` compiles and reports diagnostics without running, `bld fmt <file>.bold` formats source in place, `bld base <file>.bold` lists the shared data an app keeps and `bld base push` sets it up, and `bld lsp` is the language server that editors start for problems, completion and explanations as you type.
 
 ## Philosophy
 
@@ -170,6 +170,8 @@ A few words adjust how an element sits or reads. row takes spread, end, center, 
 
 Since 1.5 there are also menu, chart with point, progress, photo and skeleton, each described below. text takes bright, for full color. button, menu and photo take plain, for no outline. link takes small and strong. A page takes narrow, for one slim column.
 
+Since 1.6 there are also video, audio, gallery, search with result, and reached, each described below. video and audio take poster and loop, and video takes captions and auto. The app line takes icon and installable. These take reveal, to come into view as a person scrolls to them: section, row, column, card, grid, list, title, subtitle, heading, text, image, stat, verse, chart, table, video, audio and gallery.
+
 Any text may contain values: `heading "Welcome {name}"`.
 
 A line that is indented belongs to the line above it that is indented less. Nothing goes under a state, an action, a struct or an import, so an indented line there does not build. Text closes on the line it starts on.
@@ -331,7 +333,7 @@ It answers only on this computer, and it has no accounts and no rules about who 
     button "Remove" round quiet icon "trash" do remove(deal.id)
     page Deals at "/deals" icon "chart"
 
-There are 53 built-in line icons: alert, arrow-down, arrow-left, arrow-right, arrow-up, bell, bookmark, calendar, chart, chat, check, chevron-down, chevron-right, clock, copy, dollar, download, edit, external, eye, filter, flag, globe, grid, heart, home, image, info, list, lock, logout, mail, menu, minus, moon, more, music, pause, play, plus, search, send, settings, share, star, sun, tag, trash, upload, user, users, video, x. The name is fixed text, checked at build time. An icon takes the color and size of the text around it, and only the icons an app uses are shipped with it.
+There are 58 built-in line icons: alert, arrow-down, arrow-left, arrow-right, arrow-up, bell, bookmark, calendar, captions, chart, chat, check, chevron-down, chevron-right, clock, copy, dollar, download, edit, expand, external, eye, filter, flag, globe, grid, heart, home, image, info, list, lock, logout, mail, menu, minus, moon, more, music, pause, play, plus, replay, search, send, settings, share, star, sun, tag, trash, upload, user, users, video, volume, volume-off, x. The name is fixed text, checked at build time. An icon takes the color and size of the text around it, and only the icons an app uses are shipped with it.
 
 icon is an element of its own, and button, link, cta and page take one after the word icon. A round button shows only its icon, so its label becomes what screen readers say and what a pointer shows on hover. When an icon or its button is active, bell, bookmark, chat, flag, heart, moon, play and star are filled in.
 
@@ -370,6 +372,8 @@ table names its columns, up to eight, and each line under it is a row with one t
 
 A dialog is a window over the page. It is open while its Bool state is true, and it sets the state to false when a person closes it with its close button, the Escape key or a click outside it. While it is open, the keyboard stays inside it and the page behind cannot be used. A dialog can sit inside a page, or outside every page, where all of them can open it.
 
+On a phone a dialog is a sheet at the bottom of the screen. Its top edge can be pulled down to close it. There is nothing to write for this.
+
 ### Menus and messages
 
     menu "Your post" round plain icon "more"
@@ -402,6 +406,63 @@ A chart is bars or a trend and holds point lines, each with a label, the value a
 
 photo is a button that lets somebody choose a picture, or take one on a phone, and puts it in a String state, ready for image, avatar or a collection. The picture is made smaller in the browser first, to at most 1280 pixels and 300,000 characters. An empty text means there is none.
 
+### Film and sound
+
+    video "opening.mp4" "Opening night" poster "opening.jpg" captions "opening.vtt"
+    video "{clip.address}" "{clip.title}" auto loop
+    audio "breath.mp3" "Take a Breath" "Brett Raio" poster "breath.jpg"
+
+video and audio take an address and a title, and audio also takes who it is by. The player is BOLD's own and looks the same in every browser: play, a line to move along, the time, sound, captions and full screen. On the keyboard, space or k plays and pauses, the left and right arrows move five seconds, up and down change the volume, m turns the sound off, c shows captions and f fills the screen. poster is the picture shown before it plays. A film with a poster fetches nothing until somebody presses play, so a page may hold many.
+
+captions is the address of a WebVTT file, the format every captioning service writes. A film with speech should have them.
+
+auto makes a video play by itself, without sound, while most of it is in view. Pressing it turns the sound on. It stays paused once a person pauses it, and it never starts for people who ask their device for less motion. loop starts again at the end.
+
+One thing with sound plays at a time, a film stops when it is scrolled away, and a song goes on. Once its card is out of sight, on this page or another, a small bar holds it. The title, the name and the picture also show on a phone's lock screen, where the browser offers that.
+
+### Pictures together
+
+    gallery 4
+      each p in album by p.id
+        image "{p.address}" "{p.about}"
+
+A gallery lays out its image lines in one frame without gaps, whatever their number and shape. A number says how many to show at most, and the last one then says how many more there are. Pressing a picture makes it fill the screen, with the text that describes it under it. The arrow keys or a swipe go to the next one, and Escape, a pull down or the close button goes back. The text that describes a picture is also what a screen reader says, so write what is in it.
+
+### Finding things
+
+    search "Search" "Search people and posts"
+      each p in people by p.id
+        result "{p.name}" "{p.handle}" goto Person(p.id)
+          avatar "{p.name}" "{p.photo}"
+      result "New post" icon "plus" do writing = true
+
+A search outside every page puts a button in the navigation and opens with Command and K, or Control and K. The first text is on the button. The second, if there is one, is where people type. Every page in the navigation is in it already. Each result line adds something to find, with a detail under its name, an icon or what is indented under it in front, and goto or do for what happens when it is chosen. What a person types may be parts of words, in any order, with or without accents. A search can also sit in a page, where it holds only its own results.
+
+It looks through the results the app has, up to forty at a time. It does not ask a server.
+
+### Reaching the end
+
+    each p in feed.value by p.id
+      Post(p)
+    reached do more feed
+
+reached runs an action or one statement when a person scrolls to it, a little before it comes into view, so a feed grows by itself. While it stays in view it runs again every second and a half, until what it brings in fills the screen.
+
+### Apps that install
+
+    app "BOLD Stage" "Films, songs and pictures." icon "star" installable
+
+Without anything more, a person can put an installable app on the home screen of a phone or among the programs of a computer. It opens in a window of its own, with its own icon: the drawing after icon, or the first letter of its name, in the colors of the theme. icon alone gives the app that picture in the browser's tab.
+
+An installable app opens without a connection. It shows the page, the pictures seen before and the data that was last there, from load and from shared. With a connection it also starts from that data, so it is there at once, and is brought up to date a moment later. What is kept belongs to the person who is signed in, and signing out deletes it. What a load brings is not kept if its request carries headers, because those say who is asking. Changes need a connection: one made without it is taken back, with a message.
+
+`bld build` writes six small files next to index.html for this: publish the whole folder. A page with nothing beside it works as before but cannot be installed. A newer build replaces the kept one the next time the app is opened with a connection. While you try an app out with `bld dev` or in the Playground it keeps nothing.
+
+    if canInstall
+      button "Get the app" icon "download" do installApp()
+
+canInstall is true while this device can install the app and has not, and installApp() asks the person. On an iPhone, where a page may not ask, it says where to press instead.
+
 ### Time and keys
 
     state clock = now()
@@ -415,6 +476,10 @@ now() is the time in milliseconds, for actions and for the starting value of a s
 ### Motion
 
 Content that appears because of something a person just did eases in, and up to a dozen rows that leave a list ease out before they are removed. In a list of up to 60 rows with by, rows that change place glide from where they were to where they belong, whether the list was sorted, filtered, added to or shortened. Large changes are applied at once. People who ask their device for less motion get none.
+
+    card "How it began" "In a garage, in winter." reveal
+
+reveal brings an element in with a small rise the first time a person scrolls to it. Several that arrive together come one after another. It cannot be combined with as, which moves the same element in its own way.
 
 ### Themes
 
@@ -508,11 +573,15 @@ The bld compiler is implemented in Rust across four phases, one module per phase
 
 ## Reserved words
 
-Core layer: fn, let, mut, struct, import, if, else, for, in, while, return, true, false. App layer words have meaning only at the start of a line or after an element, so they stay free for your own names: app, theme, server, header, page, at, data, item, from, goto, state, saved, derive, load, action, send, to, as, then, secret, component, slot, each, by, do, bind, active, disabled, quiet, small, strong, center, spread, end, tight, top, round, icon, layout, column, avatar, badge, divider, select, option, tabs, table, line, dialog, hero, title, subtitle, heading, text, button, link, section, grid, card, row, stat, list, cta, verse, image, spacer, input, area, check, base, one, only, collection, of, read, write, photos, shared, where, mine, take, oldest, every, key, add, change, remove, in, more, toast, menu, chart, bars, trend, point, progress, photo, skeleton, plain, bright, narrow, back.
+Core layer: fn, let, mut, struct, import, if, else, for, in, while, return, true, false. App layer words have meaning only at the start of a line or after an element, so they stay free for your own names: app, theme, server, header, page, at, data, item, from, goto, state, saved, derive, load, action, send, to, as, then, secret, component, slot, each, by, do, bind, active, disabled, quiet, small, strong, center, spread, end, tight, top, round, icon, layout, column, avatar, badge, divider, select, option, tabs, table, line, dialog, hero, title, subtitle, heading, text, button, link, section, grid, card, row, stat, list, cta, verse, image, spacer, input, area, check, base, one, only, collection, of, read, write, photos, shared, where, mine, take, oldest, every, key, add, change, remove, in, more, toast, menu, chart, bars, trend, point, progress, photo, skeleton, plain, bright, narrow, back, video, audio, poster, captions, auto, loop, gallery, search, result, reached, reveal, installable.
 
 ## Versioning
 
 Semantic versioning. Programs that compile clean under 1.x compile clean under every later 1.x. Planned for 1.x: your own methods on structs, optional values, maps, and native binary output via bld build.
+
+### Added in 1.6
+
+video and audio with BOLD's own player, gallery, search with result, reached, reveal, dialogs that are sheets on a phone, installable with canInstall and installApp(), an icon for the app, and five icons: captions, expand, replay, volume and volume-off. A word after the name of the app that meant nothing used to be passed over and is now a mistake.
 
 ### Added in 1.5
 

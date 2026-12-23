@@ -2,7 +2,7 @@
   "name": "bold-language",
   "displayName": "BOLD",
   "description": "The BOLD programming language: highlighting, problems as you type, completion, help, formatting and a live preview.",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "publisher": "boldstudios",
   "private": true,
   "license": "UNLICENSED",

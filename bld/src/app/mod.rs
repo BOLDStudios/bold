@@ -8,6 +8,7 @@
 mod build;
 mod color;
 mod icons;
+mod install;
 mod read;
 pub mod words;
 
@@ -28,6 +29,12 @@ pub struct Options {
     /// Where each run of lines came from when the app is split across files:
     /// first line in the whole, file name, first line in that file.
     pub runs: Vec<(usize, String, usize)>,
+    /// True while the app is being tried out, in bld dev or the Playground:
+    /// it then does not install itself or keep a copy for later.
+    pub trying: bool,
+    /// Make the files of an installable app too, not only its page. Drawing
+    /// its icons takes longer than everything else together.
+    pub files: bool,
 }
 
 /// The gateway that BOLD Base publishes for every database.
@@ -40,6 +47,8 @@ pub struct Built {
     /// What the app keeps in BOLD Base, for bld base.
     pub collections: Vec<Coll>,
     pub base: Option<Base>,
+    /// What an installable app needs beside its page: name and contents.
+    pub files: Vec<(String, Vec<u8>)>,
 }
 
 pub fn is_app(source: &str) -> bool {
@@ -57,28 +66,28 @@ pub struct Rule {
 
 const RULES: &[Rule] = &[
     Rule { name: "hero", texts: (0, 0), holds: true, clauses: &[] },
-    Rule { name: "section", texts: (0, 1), holds: true, clauses: &[] },
-    Rule { name: "grid", texts: (0, 0), holds: true, clauses: &["number", "from"] },
-    Rule { name: "row", texts: (0, 0), holds: true, clauses: &["active", "spread", "end", "center", "tight", "top", "as", "goto"] },
-    Rule { name: "column", texts: (0, 0), holds: true, clauses: &["tight", "center", "as"] },
-    Rule { name: "card", texts: (0, 2), holds: true, clauses: &["active", "as", "goto"] },
-    Rule { name: "list", texts: (0, 0), holds: true, clauses: &["from"] },
+    Rule { name: "section", texts: (0, 1), holds: true, clauses: &["reveal"] },
+    Rule { name: "grid", texts: (0, 0), holds: true, clauses: &["number", "from", "reveal"] },
+    Rule { name: "row", texts: (0, 0), holds: true, clauses: &["active", "spread", "end", "center", "tight", "top", "as", "goto", "reveal"] },
+    Rule { name: "column", texts: (0, 0), holds: true, clauses: &["tight", "center", "as", "reveal"] },
+    Rule { name: "card", texts: (0, 2), holds: true, clauses: &["active", "as", "goto", "reveal"] },
+    Rule { name: "list", texts: (0, 0), holds: true, clauses: &["from", "reveal"] },
     Rule { name: "item", texts: (1, 3), holds: true, clauses: &["active"] },
-    Rule { name: "title", texts: (1, 1), holds: false, clauses: &["as"] },
-    Rule { name: "subtitle", texts: (1, 1), holds: false, clauses: &[] },
-    Rule { name: "heading", texts: (1, 1), holds: false, clauses: &["as"] },
-    Rule { name: "text", texts: (1, 1), holds: false, clauses: &["active", "small", "strong", "bright", "center", "as"] },
+    Rule { name: "title", texts: (1, 1), holds: false, clauses: &["as", "reveal"] },
+    Rule { name: "subtitle", texts: (1, 1), holds: false, clauses: &["reveal"] },
+    Rule { name: "heading", texts: (1, 1), holds: false, clauses: &["as", "reveal"] },
+    Rule { name: "text", texts: (1, 1), holds: false, clauses: &["active", "small", "strong", "bright", "center", "as", "reveal"] },
     Rule { name: "avatar", texts: (1, 2), holds: false, clauses: &["small", "as"] },
     Rule { name: "badge", texts: (1, 1), holds: false, clauses: &["active", "as"] },
     Rule { name: "divider", texts: (0, 0), holds: false, clauses: &[] },
     Rule { name: "icon", texts: (1, 1), holds: false, clauses: &["active", "small"] },
     Rule { name: "dialog", texts: (1, 1), holds: true, clauses: &["bind"] },
     Rule { name: "tabs", texts: (1, 1), holds: true, clauses: &["bind"] },
-    Rule { name: "table", texts: (1, 8), holds: true, clauses: &[] },
+    Rule { name: "table", texts: (1, 8), holds: true, clauses: &["reveal"] },
     Rule { name: "line", texts: (1, 8), holds: true, clauses: &["active"] },
-    Rule { name: "stat", texts: (2, 2), holds: false, clauses: &["as"] },
-    Rule { name: "verse", texts: (1, 2), holds: false, clauses: &[] },
-    Rule { name: "image", texts: (1, 2), holds: false, clauses: &["as"] },
+    Rule { name: "stat", texts: (2, 2), holds: false, clauses: &["as", "reveal"] },
+    Rule { name: "verse", texts: (1, 2), holds: false, clauses: &["reveal"] },
+    Rule { name: "image", texts: (1, 2), holds: false, clauses: &["as", "reveal"] },
     Rule { name: "spacer", texts: (0, 0), holds: false, clauses: &["number"] },
     Rule { name: "button", texts: (1, 2), holds: false, clauses: &["goto", "do", "active", "disabled", "quiet", "plain", "small", "icon", "round"] },
     Rule { name: "link", texts: (1, 2), holds: false, clauses: &["goto", "icon", "small", "strong"] },
@@ -90,9 +99,15 @@ const RULES: &[Rule] = &[
     Rule { name: "option", texts: (1, 1), holds: false, clauses: &[] },
     Rule { name: "skeleton", texts: (0, 0), holds: false, clauses: &["number"] },
     Rule { name: "menu", texts: (1, 1), holds: true, clauses: &["icon", "round", "quiet", "plain", "small"] },
-    Rule { name: "chart", texts: (1, 1), holds: true, clauses: &["bars", "trend"] },
+    Rule { name: "chart", texts: (1, 1), holds: true, clauses: &["bars", "trend", "reveal"] },
     Rule { name: "point", texts: (1, 2), holds: false, clauses: &["at"] },
     Rule { name: "progress", texts: (1, 2), holds: false, clauses: &["at", "of"] },
+    Rule { name: "video", texts: (2, 2), holds: false, clauses: &["poster", "captions", "auto", "loop", "as", "reveal"] },
+    Rule { name: "audio", texts: (2, 3), holds: false, clauses: &["poster", "loop", "as", "reveal"] },
+    Rule { name: "gallery", texts: (0, 0), holds: true, clauses: &["number", "reveal"] },
+    Rule { name: "search", texts: (1, 2), holds: true, clauses: &[] },
+    Rule { name: "result", texts: (1, 2), holds: true, clauses: &["goto", "do", "icon"] },
+    Rule { name: "reached", texts: (0, 0), holds: false, clauses: &["do"] },
     Rule { name: "photo", texts: (1, 1), holds: false, clauses: &["bind", "disabled", "icon", "quiet", "plain", "small", "round"] },
 ];
 
@@ -159,6 +174,10 @@ pub struct El {
     pub of: Option<Ex>,
     /// What this element shows, shared with the same thing on another page.
     pub same: Option<Ex>,
+    /// The picture shown before a video or a song plays.
+    pub poster: Option<Ex>,
+    /// Where the words spoken in a video are.
+    pub captions: Option<Ex>,
     pub view: Vec<View>,
 }
 
@@ -249,6 +268,10 @@ pub struct App {
     pub sidebar: bool,
     /// Dialogs that belong to the whole app, not to one page.
     pub shared: Vec<View>,
+    /// Drawn on the app's own icon, or its first letter is.
+    pub icon: Option<&'static str>,
+    /// True for an app that can be installed and opens without a connection.
+    pub installable: bool,
     pub locals: Vec<(String, Type)>,
 }
 
@@ -307,6 +330,7 @@ pub fn compile(source: &str, options: &Options) -> Result<Built, Vec<Issue>> {
 
     let mut name = None;
     let mut about = None;
+    let (mut own_icon, mut installable) = (None, false);
     let mut top: Vec<&Node> = Vec::new();
     if uses(&src.nodes, "SignIn") && !defines(&src.nodes, "SignIn") {
         src = read::read(&format!("{source}\n{}", sign_in(&src.nodes)))?;
@@ -318,6 +342,16 @@ pub fn compile(source: &str, options: &Options) -> Result<Built, Vec<Issue>> {
             }
             name = plain(n, 0, &mut c).or_else(|| Some("BOLD App".into()));
             about = plain(n, 1, &mut c);
+            for clause in &n.clauses {
+                match clause {
+                    Clause::Icon(i) => match find_icon(i, n.line) {
+                        Ok(i) => own_icon = Some(i),
+                        Err(issue) => c.issues.push(issue),
+                    },
+                    Clause::Style("installable") => installable = true,
+                    other => c.issues.push((n.line, format!("app does not take {}. It takes icon and installable", other.name()))),
+                }
+            }
             top.extend(&n.children);
         } else {
             top.push(n);
@@ -408,11 +442,18 @@ pub fn compile(source: &str, options: &Options) -> Result<Built, Vec<Issue>> {
         cells.push(plain_cell("look", CellKind::Saved, fixed("Auto", 1), Type::Str));
         c.globals.push(Global { name: "look".into(), ty: Type::Str, kind: GlobalKind::State });
     }
+    let mentions = |word: &str| source.split(|ch: char| !ch.is_alphanumeric() && ch != '_').any(|w| w == word);
+    if installable && mentions("canInstall") {
+        cells.push(plain_cell("canInstall", CellKind::State, Ex { ty: Type::Bool, line: 1, kind: Ek::Bool(false) }, Type::Bool));
+        c.globals.push(Global { name: "canInstall".into(), ty: Type::Bool, kind: GlobalKind::Kept });
+    }
+    c.installable = installable;
     for cell in &src.cells {
         if c.globals.iter().any(|g| g.name == cell.name) {
             let own = match cell.name.as_str() {
                 "account" if c.base => ". An app with a base already has a state called account",
                 "look" if two_looks => ". An app with two themes already has a state called look",
+                "canInstall" if installable => ". An installable app already has a state called canInstall",
                 _ => "",
             };
             c.issues.push((cell.line, format!("{} is defined twice{}", cell.name, own)));
@@ -562,10 +603,11 @@ pub fn compile(source: &str, options: &Options) -> Result<Built, Vec<Issue>> {
                 data.push((n.word.clone().unwrap_or_default(), items));
             }
             // A dialog outside the pages can be opened from any of them.
-            "dialog" => shared_nodes.push(n),
+            // So can a search, which then sits in the navigation.
+            "dialog" | "search" => shared_nodes.push(n),
             other => {
                 let known = [
-                    "page", "dialog", "data", "theme", "layout", "server", "state", "derive", "load", "component", "action", "fn", "struct", "base", "collection",
+                    "page", "dialog", "search", "data", "theme", "layout", "server", "state", "derive", "load", "component", "action", "fn", "struct", "base", "collection",
                     "shared", "every", "key", "import",
                 ];
                 let hint = if RULES.iter().any(|r| r.name == other) || n.args.is_some() {
@@ -621,9 +663,25 @@ pub fn compile(source: &str, options: &Options) -> Result<Built, Vec<Issue>> {
         })
         .collect();
     let mut shared = Vec::new();
+    let mut searches = 0;
     for n in shared_nodes {
         match views.element(n, "page") {
-            Ok(v) => shared.push(v),
+            Ok(mut v) => {
+                if let (View::El(el), "search") = (&mut v, n.kind.as_str()) {
+                    searches += 1;
+                    if searches > 1 {
+                        views.c.issues.push((n.line, "an app has one search beside its pages. Put the other one on a page".into()));
+                    }
+                    // Every page in the navigation can be found too.
+                    let known = pages.iter().filter(|p| p.listed && pages.len() > 1).map(|p| {
+                        let texts = vec![fixed(&p.name, n.line), fixed("Page", n.line)];
+                        let icon = p.icon.or(icons::find("arrow-right"));
+                        View::El(Box::new(El { kind: "result", texts, href: Some(fixed(&format!("#{}", p.route), n.line)), icon, ..El::default() }))
+                    });
+                    el.view.splice(0..0, known);
+                }
+                shared.push(v)
+            }
             Err(issue) => views.c.issues.push(issue),
         }
     }
@@ -646,6 +704,9 @@ pub fn compile(source: &str, options: &Options) -> Result<Built, Vec<Issue>> {
             if n.texts.len() != 1 || last.chars().count() != 1 && !NAMED.contains(&last) {
                 return Err((n.line, "key takes one key, such as \"n\", \"/\", \"escape\" or \"mod+k\" (Command on a Mac, Ctrl elsewhere)".into()));
             }
+            if combo == "mod+k" && searches > 0 {
+                return Err((n.line, "mod+k opens the search of this app. Pick another key".into()));
+            }
             if keys.iter().any(|(k, _): &(String, St)| *k == combo) {
                 return Err((n.line, format!("the key \"{}\" is used twice", combo)));
             }
@@ -660,10 +721,12 @@ pub fn compile(source: &str, options: &Options) -> Result<Built, Vec<Issue>> {
     let program = c.finish(&src.core, &src.actions)?;
     let theme = theme.unwrap_or_else(|| Theme { colors: THEMES[0].1.map(String::from), radius: 18, font: None });
     let app = App {
-        name: name.unwrap_or_default(), about, theme, light, base, collections, timers, keys, pages, cells, servers, sidebar, shared, locals,
+        name: name.unwrap_or_default(), about, theme, light, base, collections, timers, keys, pages, cells, servers, sidebar, shared, locals, installable, icon: own_icon,
     };
     let html = build::html(&app, &program, options);
+    let files = if app.installable && options.files { install::files(&app, &html) } else { Vec::new() };
     Ok(Built {
+        files,
         html,
         name: app.name,
         pages: app.pages.into_iter().map(|p| p.name).collect(),
@@ -1097,8 +1160,9 @@ impl Views<'_> {
             return Err((n.line, format!("there is no element named {}{}", n.kind, suggest(&n.kind, names))));
         };
         // "?" is a component checked by itself: where it will be used is not known.
-        for (holders, held) in [(&["list"][..], "item"), (&["select", "tabs"], "option"), (&["table"], "line"), (&["chart"], "point")] {
-            if n.kind == held && !holders.contains(&parent) && parent != "?" {
+        for (holders, held) in [(&["list"][..], "item"), (&["select", "tabs"], "option"), (&["table"], "line"), (&["chart"], "point"), (&["gallery"], "image"), (&["search"], "result")] {
+            // A picture is as much at home outside a gallery.
+            if n.kind == held && held != "image" && !holders.contains(&parent) && parent != "?" {
                 return Err((n.line, format!("{} goes inside a {}", held, holders.join(" or "))));
             }
             if holders.contains(&parent) && n.kind != held {
@@ -1106,6 +1170,8 @@ impl Views<'_> {
                     "tabs" => "tabs hold option lines".to_string(),
                     "table" => "a table holds its rows as line lines".to_string(),
                     "chart" => "a chart holds point lines".to_string(),
+                    "gallery" => "a gallery holds image lines".to_string(),
+                    "search" => "a search holds result lines".to_string(),
                     _ => format!("a {} holds {} lines", parent, held),
                 };
                 return Err((n.line, format!("{}, found {}", holds, n.kind)));
@@ -1143,6 +1209,8 @@ impl Views<'_> {
             at: None,
             of: None,
             same: None,
+            poster: None,
+            captions: None,
             view: Vec::new(),
         };
         for t in &n.texts {
@@ -1159,6 +1227,7 @@ impl Views<'_> {
                     let top = match n.kind.as_str() {
                         "grid" => 12,
                         "skeleton" => 20,
+                        "gallery" => 60,
                         _ => 2000,
                     };
                     if *v < 1 || *v > top {
@@ -1189,6 +1258,8 @@ impl Views<'_> {
                         return Err((n.line, format!("there is no data named {}{}", set, hint)));
                     }
                 },
+                Clause::Poster(e) => el.poster = Some(self.address(e, "poster takes the address of a picture")?),
+                Clause::Captions(e) => el.captions = Some(self.address(e, "captions takes the address of a .vtt file")?),
                 Clause::Active(e) => el.active = Some(self.boolean(e, "active")?),
                 Clause::Disabled(e) => el.disabled = Some(self.boolean(e, "disabled")?),
                 Clause::Do(stmt) => el.action = Some(self.run(stmt, n.line)?),
@@ -1210,6 +1281,12 @@ impl Views<'_> {
                 Ek::Str(name) => el.icon = Some(self.icon(name, n.line)?),
                 _ => return Err((n.line, "icon takes the fixed name of an icon, such as: icon \"heart\"".into())),
             }
+        }
+        if rule.name == "reached" && el.action.is_none() {
+            return Err((n.line, "reached needs something to do, such as: reached do more feed".into()));
+        }
+        if el.styles.contains(&"reveal") && el.same.is_some() {
+            return Err((n.line, "as and reveal both say how this comes into view. Use one of them".into()));
         }
         if rule.name == "photo" && el.icon.is_none() {
             el.icon = icons::find("image");
@@ -1234,6 +1311,9 @@ impl Views<'_> {
         if el.href.is_some() && el.action.is_some() {
             return Err((n.line, "use goto or do, not both".into()));
         }
+        if rule.name == "result" && el.href.is_none() && el.action.is_none() {
+            return Err((n.line, "a result opens something. Add goto Page or do action()".into()));
+        }
         if matches!(rule.name, "button" | "link" | "cta") && el.href.is_none() && el.action.is_none() {
             if el.texts.len() < 2 {
                 return Err((n.line, format!("this {} does nothing. Add goto Page, a web address, or do action()", n.kind)));
@@ -1243,7 +1323,7 @@ impl Views<'_> {
             return Err((n.line, format!("this {} has both a web address and a goto or do", n.kind)));
         }
         let address = match rule.name {
-            "image" => el.texts.first(),
+            "image" | "video" | "audio" => el.texts.first(),
             "avatar" => el.texts.get(1),
             _ => el.href.as_ref(),
         };
@@ -1258,7 +1338,7 @@ impl Views<'_> {
         if rule.name == "table" {
             self.tables.push(n.texts.len());
         }
-        el.view = self.children(&n.children, if matches!(rule.name, "list" | "select" | "tabs" | "table" | "chart") { rule.name } else { "" });
+        el.view = self.children(&n.children, if matches!(rule.name, "list" | "select" | "tabs" | "table" | "chart" | "gallery" | "search") { rule.name } else { "" });
         if rule.name == "table" {
             self.tables.pop();
         }
@@ -1313,12 +1393,20 @@ impl Views<'_> {
     }
 
     /// Check the name of an icon.
+    /// An address after a word such as poster.
+    fn address(&mut self, e: &Expr, what: &str) -> Result<Ex, Issue> {
+        let x = self.c.expr(e, &mut self.scope)?;
+        if !matches!(x.ty, Type::Str | Type::Unknown) {
+            return Err((x.line, format!("{} in quotes, found {}", what, x.ty.name())));
+        }
+        match &x.kind {
+            Ek::Str(u) if !build::safe_url(u) => Err((x.line, format!("\"{}\" is not a web address this app may open", u))),
+            _ => Ok(x),
+        }
+    }
+
     fn icon(&self, name: &str, line: usize) -> Result<&'static str, Issue> {
-        icons::find(name).ok_or_else(|| {
-            let hint = suggest(name, icons::ICONS.iter().map(|i| i.0));
-            let hint = if hint.is_empty() { ". The spec lists every icon".to_string() } else { hint };
-            (line, format!("there is no icon named {}{}", name, hint))
-        })
+        find_icon(name, line)
     }
 
     fn bind(&mut self, target: &Expr, want: Type, kind: &str) -> Result<(Ex, St), Issue> {
@@ -1340,6 +1428,14 @@ impl Views<'_> {
     }
 }
 
+fn find_icon(name: &str, line: usize) -> Result<&'static str, Issue> {
+    icons::find(name).ok_or_else(|| {
+        let hint = suggest(name, icons::ICONS.iter().map(|i| i.0));
+        let hint = if hint.is_empty() { ". The spec lists every icon".to_string() } else { hint };
+        (line, format!("there is no icon named {}{}", name, hint))
+    })
+}
+
 fn has_slot(nodes: &[Node]) -> bool {
     nodes.iter().any(|n| n.kind == "slot" || has_slot(&n.children))
 }
@@ -1353,7 +1449,7 @@ fn put_views(views: &mut [View], with: &HashMap<usize, Ex>) {
         match v {
             View::El(el) => {
                 el.texts.iter_mut().for_each(|t| put(t, with));
-                for e in [&mut el.href, &mut el.active, &mut el.disabled, &mut el.at, &mut el.of, &mut el.same].into_iter().flatten() {
+                for e in [&mut el.href, &mut el.active, &mut el.disabled, &mut el.at, &mut el.of, &mut el.same, &mut el.poster, &mut el.captions].into_iter().flatten() {
                     put(e, with);
                 }
                 if let Some((read, write)) = &mut el.bind {

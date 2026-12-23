@@ -10,6 +10,7 @@ pub const ICONS: &[(&str, &str)] = &[
     ("bell", r#"<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/>"#),
     ("bookmark", r#"<path d="M6.5 4h11v16.5L12 16.5l-5.5 4z"/>"#),
     ("calendar", r#"<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>"#),
+    ("captions", r#"<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M10.5 10.6a2 2 0 1 0 0 2.8M17 10.6a2 2 0 1 0 0 2.8"/>"#),
     ("chart", r#"<path d="M5 20v-8M12 20V5M19 20v-5"/>"#),
     ("chat", r#"<path d="M4 5.5h16V16H10l-5 4v-4H4z"/>"#),
     ("check", r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#),
@@ -20,6 +21,7 @@ pub const ICONS: &[(&str, &str)] = &[
     ("dollar", r#"<path d="M12 3.5v17M16 7.5h-5.5a2.75 2.75 0 0 0 0 5.5h3a2.75 2.75 0 0 1 0 5.5H7.5"/>"#),
     ("download", r#"<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 15v4.5h15V15"/>"#),
     ("edit", r#"<path d="M4 20l.8-4L16 4.8l3.2 3.2L8 19.2zM13.5 7.3l3.2 3.2"/>"#),
+    ("expand", r#"<path d="M4.5 9.5v-5h5M19.5 9.5v-5h-5M4.5 14.5v5h5M19.5 14.5v5h-5"/>"#),
     ("external", r#"<path d="M14 4.5h5.5V10M19.5 4.5L11 13M17.5 13.5v6h-13v-13h6"/>"#),
     ("eye", r#"<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.75"/>"#),
     ("filter", r#"<path d="M4 5.5h16L14 13v5.5l-4-2V13z"/>"#),
@@ -42,6 +44,7 @@ pub const ICONS: &[(&str, &str)] = &[
     ("pause", r#"<path d="M8.5 5.5v13M15.5 5.5v13"/>"#),
     ("play", r#"<path d="M7.5 5l11 7-11 7z"/>"#),
     ("plus", r#"<path d="M12 5v14M5 12h14"/>"#),
+    ("replay", r#"<path d="M5.2 9.5a7.5 7.5 0 1 1-.7 4M4.5 4.5v5h5"/>"#),
     ("search", r#"<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/>"#),
     ("send", r#"<path d="M20.5 3.5l-17 7 6.5 3 3 6.5zM10 13.5L14.5 9"/>"#),
     ("settings", r#"<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>"#),
@@ -54,6 +57,8 @@ pub const ICONS: &[(&str, &str)] = &[
     ("user", r#"<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.6-3.6 3.6-6 7.5-6s6.9 2.4 7.5 6"/>"#),
     ("users", r#"<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.5-3.3 3.2-5.5 6.5-5.5s6 2.2 6.5 5.5M15.5 5.2a3.5 3.5 0 0 1 0 6.6M17.5 14.8c2.2.600 3.7 2.5 4 5.2"/>"#),
     ("video", r#"<rect x="3.5" y="6" width="12" height="12" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3"/>"#),
+    ("volume", r#"<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>"#),
+    ("volume-off", r#"<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.8l4.5 4.5M20.5 9.8L16 14.3"/>"#),
     ("x", r#"<path d="M6 6l12 12M18 6L6 18"/>"#),
 ];
 

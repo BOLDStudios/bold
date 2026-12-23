@@ -75,7 +75,7 @@ pub struct Node {
 }
 
 /// Words that adjust how an element looks.
-pub const STYLE_WORDS: &[&str] = &["small", "strong", "center", "spread", "end", "tight", "top", "secret", "round", "bars", "trend", "only", "bright", "plain", "narrow"];
+pub const STYLE_WORDS: &[&str] = &["small", "strong", "center", "spread", "end", "tight", "top", "secret", "round", "bars", "trend", "only", "bright", "plain", "narrow", "auto", "loop", "reveal", "installable"];
 
 pub enum Clause {
     Number(i64),
@@ -95,6 +95,10 @@ pub enum Clause {
     Style(&'static str),
     /// The name of a built-in icon.
     Icon(String),
+    /// The picture a video or a song shows before it plays.
+    Poster(Expr),
+    /// The address of the words spoken in a video.
+    Captions(Expr),
 }
 
 impl Clause {
@@ -113,6 +117,8 @@ impl Clause {
             Clause::Style(w) => w,
             Clause::Icon(_) => "icon",
             Clause::Quiet => "quiet",
+            Clause::Poster(_) => "poster",
+            Clause::Captions(_) => "captions",
         }
     }
 }
@@ -554,6 +560,8 @@ fn node(kind: String, toks: Vec<Token>, indent: usize, names: &HashSet<String>) 
                 "at" => Clause::At(p.parse_expr()?),
                 "of" => Clause::Of(p.parse_expr()?),
                 "as" => Clause::As(p.parse_expr()?),
+                "poster" => Clause::Poster(p.parse_expr()?),
+                "captions" => Clause::Captions(p.parse_expr()?),
                 "from" => Clause::From(p.ident("a data name after from")?),
                 "bind" => Clause::Bind(p.parse_expr()?),
                 "do" => Clause::Do(p.parse_stmt()?),
@@ -566,7 +574,7 @@ fn node(kind: String, toks: Vec<Token>, indent: usize, names: &HashSet<String>) 
                         n.clauses.push(Clause::Style(style));
                         continue;
                     }
-                    let known = ["goto", "from", "bind", "do", "active", "disabled", "quiet", "icon", "at", "of", "as"];
+                    let known = ["goto", "from", "bind", "do", "active", "disabled", "quiet", "icon", "at", "of", "as", "poster", "captions"];
                     let mut hint = crate::typechecker::suggest(w, known.into_iter());
                     if hint.is_empty() && n.texts.is_empty() {
                         hint = format!(". To show a value, write \"{{{}}}\"", w);

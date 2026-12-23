@@ -31,7 +31,8 @@ component PostCard(p: Post)
         if p.text != ""
           text "{p.text}" bright
         if p.photo != ""
-          image "{p.photo}" "Photo from {p.author}"
+          gallery
+            image "{p.photo}" "Photo from {p.author}"
         row tight
           button "{heartsOn(p.id, hearts.value)}" plain icon "heart" active loved(p.id, account.id, hearts.value) do heart(p)
           button "Reply" plain icon "chat" goto Thread(p.id)

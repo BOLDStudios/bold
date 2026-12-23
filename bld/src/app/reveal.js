@@ -1,0 +1,1 @@
+const $reveal=(()=>{const o=new IntersectionObserver(s=>{let i=0;for(const e of s)if(e.isIntersecting){const n=e.target;o.unobserve(n);n.style.setProperty("--i",Math.min(i++,8));n.classList.add("b-seen");setTimeout(()=>{n.classList.remove("b-reveal","b-seen");n.style.removeProperty("--i")},1500)}});return n=>o.observe(n)})();

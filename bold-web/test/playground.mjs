@@ -28,7 +28,7 @@ for (const name of names) {
 
 // Two people in BOLD Social, on sample data.
 await page.selectOption("#pick", names[0]);
-await app.getByText("Sunrise on the prayer walk this morning.").waitFor();
+await app.getByText("Sunrise on the prayer walk this morning.").first().waitFor();
 await page.click("#two");
 for (const [frame, name] of [[app, "Ana"], [other, "Ben"]]) {
   await frame.getByRole("link", { name: "You" }).click();

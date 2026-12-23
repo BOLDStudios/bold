@@ -166,7 +166,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);overflow:hid
     <tr><td><code>column</code></td><td>Stacks what is under it. Put one beside an avatar inside a row.</td></tr>
     <tr><td><code>avatar "Name"</code></td><td>A round badge with the name's initials, or a picture if you add its address.</td></tr>
     <tr><td><code>badge "Text"</code> / <code>divider</code></td><td>A small label, and a thin line between sections.</td></tr>
-    <tr><td><code>icon "heart"</code></td><td>One of 53 built-in line icons. Buttons and links take one too: <code>button "Like" icon "heart"</code>.</td></tr>
+    <tr><td><code>icon "heart"</code></td><td>One of 58 built-in line icons. Buttons and links take one too: <code>button "Like" icon "heart"</code>.</td></tr>
     <tr><td><code>tabs "Label" bind choice</code> + <code>option "Text"</code></td><td>A row of choices where one is on. The arrow keys move between them.</td></tr>
     <tr><td><code>table "Name" "Email"</code> + <code>line "..." "..."</code></td><td>A table. The first line names the columns, each line under it is a row.</td></tr>
     <tr><td><code>dialog "Title" bind showing</code></td><td>A window over the page, open while its state is true.</td></tr>
@@ -174,9 +174,15 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);overflow:hid
     <tr><td><code>chart "Title" bars</code> or <code>trend</code> + <code>point "Mon" at 12</code></td><td>A chart. It scales itself, shows values under the pointer and reads them to a screen reader.</td></tr>
     <tr><td><code>progress "Goal" at part of whole</code></td><td>A bar that fills up.</td></tr>
     <tr><td><code>photo "Add a photo" bind picture</code></td><td>Picks a photo, or takes one on a phone, and makes it small enough to share.</td></tr>
+    <tr><td><code>video "address" "Title"</code></td><td>A film in BOLD's own player. Add <code>poster</code>, <code>captions</code>, <code>loop</code>, or <code>auto</code> to play by itself.</td></tr>
+    <tr><td><code>audio "address" "Title" "By"</code></td><td>A song or a talk. It goes on in a small bar while people look around.</td></tr>
+    <tr><td><code>gallery 4</code> + <code>image "..." "..."</code></td><td>Pictures laid out together. Press one and it fills the screen.</td></tr>
+    <tr><td><code>search "Search" "Find people"</code> + <code>result "Ada" goto Person("ada")</code></td><td>Finds pages and anything else you list, with Command or Ctrl and K.</td></tr>
+    <tr><td><code>reached do more feed</code></td><td>Runs when a person scrolls to it, so a feed grows by itself.</td></tr>
     <tr><td><code>skeleton 3</code></td><td>Shimmering shapes to show while something loads.</td></tr>
   </table>
-  <p>A few words adjust how an element sits or reads: <code>row spread</code>, <code>row top</code>, <code>row tight</code>, <code>text "..." small</code>, <code>text "..." strong</code>, <code>button "..." small</code>, <code>quiet</code> for a lighter button, <code>plain</code> for one with no outline, and <code>round</code> for a button that shows only its icon. <code>page Home at "/" narrow</code> makes one slim column, for a feed.</p>
+  <p>A few words adjust how an element sits or reads: <code>row spread</code>, <code>row top</code>, <code>row tight</code>, <code>text "..." small</code>, <code>text "..." strong</code>, <code>button "..." small</code>, <code>quiet</code> for a lighter button, <code>plain</code> for one with no outline, and <code>round</code> for a button that shows only its icon. <code>page Home at "/" narrow</code> makes one slim column, for a feed. <code>card "..." reveal</code> comes into view as people scroll to it.</p>
+  <p><code>app "Name" icon "heart" installable</code> makes it an app for phones and computers that opens without a connection. <code>bld build</code> writes what that needs next to the page.</p>
 
   <h2>4. Data lives in one place</h2>
   <pre><code>data</code> ventures

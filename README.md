@@ -22,7 +22,7 @@ Work on a live app:
 
 `bld dev` also stands in for BOLD Base, so accounts and shared data work on your own computer before there is a real database, and gives the app a small data server under `/data/`. Both keep their data in a file beside the app.
 
-`bold-web/examples/` holds seven apps: `social/` (the heart of BOLD Social in three files: accounts, a live feed with photos, prayer, replies, profiles, light and dark), `studio.bold` (a dashboard with a sidebar, icons, tabs, a table and a dialog), `feed.bold` (components, saved state, a custom theme), `wall.bold` (a shared wall that reads from and sends to a server), `pipeline.bold` (forms, filters, totals), `live-data.bold` (typed loading from a server) and `his-glory.bold` (a static site).
+`bold-web/examples/` holds seven apps: `social/` (the heart of BOLD Social in three files: accounts, a live feed with photos, prayer, replies, search, profiles, light and dark, and it installs on a phone), `studio.bold` (a dashboard with a sidebar, icons, tabs, a table and a dialog), `feed.bold` (components, saved state, a custom theme), `wall.bold` (a shared wall that reads from and sends to a server), `pipeline.bold` (forms, filters, totals), `live-data.bold` (typed loading from a server) and `his-glory.bold` (a static site).
 
 ## The language in ten lines
 
@@ -55,6 +55,22 @@ BOLD is strictly and statically typed with zero implicit conversions, immutable-
 
 The compiler works out exactly what each state affects and writes only those updates. There is no framework in the output.
 
+## An app for a phone in ten lines
+
+    app "My Album" "Songs and pictures from the road." icon "music" installable
+
+    page Home at "/"
+      heading "Tonight"
+      audio "breath.mp3" "Take a Breath" "Brett Raio" poster "breath.jpg"
+      video "opening.mp4" "Opening night" poster "opening.jpg" captions "opening.vtt"
+      gallery 4
+        image "one.jpg" "The hall, an hour before doors"
+        image "two.jpg" "Sound check"
+      if canInstall
+        button "Get the app" icon "download" do installApp()
+
+It has its own icon and window, and opens without a connection. `bld build` writes the page and the small files a device needs beside it. The compiler draws the icons.
+
 ## An app with accounts in ten lines
 
     app "Wall"
@@ -76,6 +92,7 @@ It runs on BOLD Base, from BOLD Studios. `base "dev"` uses a stand-in on your ow
     cd bld && cargo test                 # the language and the app checker
     node bold-web/test/parity.mjs        # bld, JavaScript and WebAssembly agree
     node bold-web/test/browser.mjs       # compiled apps in a real browser (needs playwright)
+    node bold-web/test/stage.mjs         # films, songs, pictures, search, sheets, and apps that install (needs playwright)
     node bold-web/test/terminal.mjs      # BOLD Code, used the way a person would (needs playwright)
     node bold-web/test/playground.mjs    # the Playground and its lessons (needs playwright)
     node bold-web/test/base.mjs          # the BOLD Base stand-ins, and a real database if you name one

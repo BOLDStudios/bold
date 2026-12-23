@@ -1,0 +1,63 @@
+app "BOLD Stage" "Films, songs and pictures, in one place." icon "star" installable
+theme midnight and light
+
+struct Show { id: Int, name: String, kind: String }
+state shows = [Show { id: 1, name: "Opening night", kind: "Film" }, Show { id: 2, name: "Café song", kind: "Song" }]
+state planning = false
+state night = ""
+state last = "nothing yet"
+state feed = [1, 2]
+state pictures = [1, 2, 3, 4, 1, 2]
+load news: [Show] from "news.json"
+
+action choose(s: Show) { last = "Chose {s.name}" }
+action grow() {
+    if feed.length() < 12 { feed = feed.add(feed.length() + 1) }
+}
+
+search "Search" "Search shows and pages"
+  each s in shows by s.id
+    result "{s.name}" "{s.kind}" do choose(s)
+      avatar "{s.name}"
+  result "Plan a night" "Open the planner" icon "plus" do planning = true
+
+dialog "Plan a night" bind planning
+  input "Name of the night" bind night
+  button "Save" do planning = false
+
+page Home at "/" icon "home"
+  text "Last: {last}. Planning: {planning}."
+  each n in news.value
+    text "News: {n.name}"
+  if canInstall
+    button "Install BOLD Stage" do installApp()
+  button "Plan" do planning = true
+  button "Another show" do shows = shows.add(Show { id: 3, name: "Night two", kind: "Film" })
+  video "clip.webm" "Opening night" poster "p1.jpg" captions "clip.vtt"
+  audio "song.ogg" "Take a Breath" "Brett Raio" poster "p2.jpg"
+  audio "song.ogg" "Second song"
+  gallery 4
+    each p, i in pictures
+      image "p{p}.jpg" "Picture {i + 1}"
+  button "Fewer pictures" do pictures = pictures.take(3)
+
+page Films at "/films" icon "video"
+  video "clip.webm" "By itself" auto loop
+  video "missing.webm" "One that is gone"
+
+page Long at "/long"
+  text "Top of the page"
+  spacer 1500
+  card "Comes into view" "Later." reveal
+  spacer 200
+  each n in feed
+    card "Night {n}"
+  reached do grow()
+
+component Song(name: String, by: String)
+  audio "song.ogg" "{name}" "{by}" loop reveal
+
+page Songs at "/songs"
+  Song("Inside a component", "Nobody")
+  gallery
+    image "p1.jpg" "Alone"

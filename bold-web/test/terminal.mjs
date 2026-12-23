@@ -44,7 +44,7 @@ await test("every project compiles and says so", async () => {
   assert.ok(await page.locator(".proj").count() >= 11);
 });
 await test("the preview is the app, with its sample data", async () => {
-  await app.getByText("Sunrise on the prayer walk this morning.").waitFor();
+  await app.getByText("Sunrise on the prayer walk this morning.").first().waitFor();
   await app.getByText(/min ago|h ago/).first().waitFor();
 });
 await test("typing changes the preview", async () => {

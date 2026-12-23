@@ -115,6 +115,8 @@ pub struct Checker {
     /// True when the app is connected to BOLD Base, and with a BOLD One client.
     pub base: bool,
     pub one: bool,
+    /// The app may be put on a phone or computer.
+    pub installable: bool,
     /// Fields that may be left out of a struct because the server fills them in.
     lenient: bool,
     has_system: bool,
@@ -586,13 +588,17 @@ impl Checker {
             "changePassword" => (Host::ChangePassword, vec![Str, Str], Type::Unit),
             "rename" => (Host::Rename, vec![Str], Type::Unit),
             "signInWithBoldOne" => (Host::One, vec![], Type::Unit),
+            "installApp" => (Host::Install, vec![], Type::Unit),
             _ => return Ok(None),
         };
         let account = ret == Type::Unit;
         if !self.app {
             return if account { Ok(None) } else { Err((line, format!("{}() works in apps, not in a program", name))) };
         }
-        if account && !self.base {
+        if host == Host::Install && !self.installable {
+            return Err((line, "installApp() works once the app may be installed. Add the word to its first line: app \"Name\" installable".into()));
+        }
+        if account && host != Host::Install && !self.base {
             return Err((line, format!("{}() needs accounts. Connect the app to BOLD Base first: base \"bb_pk_...\"", name)));
         }
         if host == Host::One && !self.one {
@@ -644,6 +650,9 @@ impl Checker {
         }
         if let Some(i) = self.globals.iter().position(|g| g.name == name) {
             let g = &self.globals[i];
+            if name == "canInstall" && g.kind == GlobalKind::Kept {
+                return Err((line, "canInstall is true while this device can install the app, so it cannot be set here. Use installApp()".into()));
+            }
             if g.kind == GlobalKind::Kept {
                 let how = if name == "account" { "Use signIn, signOut or rename" } else { "Use add, change or remove" };
                 return Err((line, format!("BOLD Base keeps {} up to date, so it cannot be set here. {}", name, how)));

@@ -6,7 +6,7 @@ if(!b||b.error){const e=new Error(b?b.error.message:"the server answered "+r.sta
 const $acct=x=>{const u=$ses&&$ses.u;return{signedIn:!!u,busy:false,confirmed:!!(u&&u.email_confirmed),id:u?u.id:"",name:u&&u.display_name||"",email:u&&u.email||"",photo:u&&u.avatar_url||"",error:"",notice:"",needsCode:false,newPassword:false,...x}};
 const $who=x=>$me($acct(x));
 const $stored=()=>{try{const s=JSON.parse(localStorage.getItem($BS));return s&&typeof s.a==="string"&&typeof s.r==="string"&&s.u&&typeof s.u.id==="string"?s:null}catch{return null}};
-const $keep=s=>{$ses=s;try{s?localStorage.setItem($BS,JSON.stringify(s)):localStorage.removeItem($BS)}catch{}};
+const $keep=s=>{$ses=s;/*FORGET*/try{s?localStorage.setItem($BS,JSON.stringify(s)):localStorage.removeItem($BS)}catch{}};
 const $took=b=>({a:b.session.access_token,r:b.session.refresh_token,x:Date.parse(b.session.expires_at),u:b.user});
 // Refresh tokens work once, and using one twice ends every session. So one tab
 // refreshes at a time, and the others pick up what it stored.
@@ -32,18 +32,18 @@ change:(was,word)=>$act(async()=>{await $call("auth.password",{current_password:
 rename:name=>$act(async()=>{const b=await $call("auth.update",{display_name:name});$keep({...$ses,u:b.user});$who()})};
 const $eq1=(w,x)=>Object.keys(w).every(k=>x[k]===w[k]);
 // One `shared` line: what it asks for, what it shows, and when it asks again.
-const $share=o=>{let n=0,was,seen="",want=o.n;const C=$C[o.c];
+const $share=o=>{let n=0,was,seen="",want=o.n,wait=0;const C=$C[o.c];
 const none={loading:false,failed:false,error:"",value:[],total:0,more:false};
 const key=()=>o.on()?JSON.stringify([o.w(),$ses?$ses.u.id:""]):"";
 const load=async quiet=>{const q=++n;try{let R=[],t=0,b;do{b=await $call("data.list",{collection:C.n,where:o.w(),order:o.old?"created_at.asc":"created_at.desc",limit:Math.min(200,want-R.length),offset:R.length,mine:o.mine});R=R.concat(b.records);t=b.total}while(b.records.length&&R.length<want&&R.length<t);
-if(q!==n||C.busy)return;const s=JSON.stringify([R,t]);if(s===seen&&!o.get().failed&&!o.get().loading)return;seen=s;
+if(q!==n||C.busy)return;const s=JSON.stringify([R,t]);if(s===seen&&!o.get().failed&&!o.get().loading)return;seen=s;/*KEEP*/
 const V=R.flatMap(C.r),had=new Map(o.get().value.map(x=>[JSON.stringify(x),x]));
 o.set({...none,value:V.map(x=>had.get(JSON.stringify(x))||x),total:t,more:R.length<t})}
 catch(e){if(q!==n||quiet&&e instanceof TypeError)return;seen="";o.set({...o.get(),loading:false,failed:true,error:$say(e)})}$F()};
 const v={c:o.c,
-go(){const k=key();if(k===was)return 0;was=k;n++;seen="";want=o.n;o.set(k?{...none,loading:true}:none);if(k)load();return 1},
+go(){const k=key();if(k===was)return 0;was=k;n++;seen="";want=o.n;/*HELD*/o.set(k?{...none,loading:true}:none);if(k)load();return 1},
 again(){if(was&&!document.hidden&&!C.busy)load(1)},
-more(){if(was&&o.get().more){want+=o.n;load(1)}},
+more(){if(was&&!wait&&o.get().more){wait=1;want+=o.n;load(1).finally(()=>{wait=0})}},
 set(value,d){const g=o.get();o.set({...g,value,total:Math.max(0,g.total+(d||0))})},
 apply(kind,x,id){const L=o.get().value,i=L.findIndex(y=>y.id===id);
 if(kind==="add"){if(!was||!$eq1(o.w(),x)||o.mine&&!$ses)return;v.set(o.old?[...L,x]:[x,...L],1);return()=>{const l=o.get().value;v.set(l.filter(y=>y!==x),-1)}}
@@ -52,7 +52,7 @@ if(kind==="change"){v.set($eq1(o.w(),x)?L.map(y=>y.id===id?x:y):L.filter(y=>y.id
 v.set(L.filter(y=>y.id!==id),-1);return()=>{const l=o.get().value;v.set([...l.slice(0,i),old,...l.slice(i)],1)}},
 swap(x,y){const L=o.get().value;if(L.includes(x))v.set(L.map(z=>z===x?y:z))}};
 setInterval(()=>v.again(),o.e);$V.push(v);return v};
-addEventListener("visibilitychange",()=>{if(!document.hidden)for(const v of $V)v.again()});
+addEventListener("visibilitychange",()=>{if(!document.hidden)for(const v of $V)v.again()});/*AGAIN*/
 // A write shows at once, and is taken back if the server refuses it.
 const $write=(c,kind,item,ok,no)=>{const C=$C[c],views=$V.filter(v=>v.c===c),mine=["id","owner","created","changed"];
 let id=typeof item==="string"?item:item.id,temp;

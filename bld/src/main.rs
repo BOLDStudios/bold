@@ -109,7 +109,7 @@ fn main() {
             let t0 = Instant::now();
             let what = if is_app {
                 // An app that is not connected to a real database yet still checks clean.
-                let options = app::Options { base: Some("dev".into()), runs: vec![] };
+                let options = app::Options { base: Some("dev".into()), ..Default::default() };
                 let b = bld::build_with(&source.text, &options).unwrap_or_else(|e| report(&source, &e));
                 format!("{} page(s)", b.pages.len())
             } else {
@@ -179,9 +179,11 @@ fn build(source: &Bundle, file: &str, is_app: bool, dir: Option<PathBuf>) {
     let t0 = Instant::now();
     let path = Path::new(file);
     let dir = dir.unwrap_or_else(|| path.parent().unwrap_or(Path::new("")).join("dist"));
+    let mut beside = Vec::new();
     let (name, text, what) = if is_app {
-        let options = app::Options { base: None, runs: runs(source) };
+        let options = app::Options { base: None, runs: runs(source), trying: false, files: true };
         let b = bld::build_with(&source.text, &options).unwrap_or_else(|e| report(source, &e));
+        beside = b.files;
         ("index.html".to_string(), b.html, format!("\"{}\", {} page(s)", b.name, b.pages.len()))
     } else {
         let js = bld::to_js(&source.text).unwrap_or_else(|e| report(source, &e));
@@ -194,8 +196,14 @@ fn build(source: &Bundle, file: &str, is_app: bool, dir: Option<PathBuf>) {
     fs::create_dir_all(&dir)
         .and_then(|_| fs::write(&out, text))
         .unwrap_or_else(|e| fail(&format!("cannot write {}: {}", out.display(), e)));
+    for (name, data) in &beside {
+        fs::write(dir.join(name), data).unwrap_or_else(|e| fail(&format!("cannot write {}: {}", dir.join(name).display(), e)));
+    }
     println!("{}ok{}    built {} in {:?}", paint().green, paint().reset, what, took);
     println!("{}out{}   {} ({:.1} KB)", paint().dim, paint().reset, out.display(), size);
+    if !beside.is_empty() {
+        println!("{}out{}   and what a phone or computer needs to install it: {} files beside it", paint().dim, paint().reset, beside.len());
+    }
 }
 
 pub fn fail(msg: &str) -> ! {
