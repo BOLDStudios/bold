@@ -1,0 +1,92 @@
+// A sales pipeline: live state, forms, filters and totals, in one file.
+// Build it:  bld build bold-web/examples/pipeline.bold
+// Or work on it live:  bld dev bold-web/examples/pipeline.bold
+
+app "BOLD Pipeline" "A live sales pipeline written in BOLD."
+  theme gold
+
+struct Deal {
+    id: Int
+    name: String
+    value: Int
+    won: Bool
+}
+
+// 48000 becomes $48,000
+fn money(amount: Int) -> String {
+    if amount < 1000 { return "${amount}" }
+    let rest = amount % 1000
+    mut tail = "{rest}"
+    while tail.length() < 3 { tail = "0" + tail }
+    return "{money(amount / 1000)},{tail}"
+}
+
+state deals = [
+    Deal { id: 1, name: "Acme rollout", value: 48000, won: false },
+    Deal { id: 2, name: "Harbor Church site", value: 12500, won: true },
+    Deal { id: 3, name: "Northside clinic CRM", value: 22000, won: false }
+]
+state nextId = 4
+state name = ""
+state value = ""
+state search = ""
+
+derive shown = deals.filter(d => d.name.lower().contains(search.lower()))
+derive open = deals.filter(d => !d.won).sum(d => d.value)
+derive won = deals.filter(d => d.won).sum(d => d.value)
+derive ready = name.trim() != "" && value.toInt(0) > 0
+
+action addDeal() {
+    if !ready { return }
+    deals = deals.add(Deal { id: nextId, name: name.trim(), value: value.toInt(0), won: false })
+    nextId = nextId + 1
+    name = ""
+    value = ""
+}
+
+action toggle(id: Int) {
+    for d, i in deals {
+        if d.id == id { deals[i].won = !d.won }
+    }
+}
+
+action remove(id: Int) {
+    for d, i in deals {
+        if d.id == id {
+            deals = deals.removeAt(i)
+            return
+        }
+    }
+}
+
+page Pipeline at "/"
+  heading "Pipeline"
+  row
+    stat "Open" "{money(open)}"
+    stat "Won" "{money(won)}"
+    stat "Deals" "{deals.length()}"
+
+  row
+    input "Deal name" bind name do addDeal()
+    input "Value in dollars" bind value do addDeal()
+    button "Add deal" disabled !ready do addDeal()
+
+  input "Search deals" bind search
+
+  if shown.length() == 0
+    text "No deals match. Clear the search or add one above."
+  else
+    grid 3
+      each deal in shown by deal.id
+        card "{deal.name}" "{money(deal.value)}" active deal.won
+          row
+            if deal.won
+              button "Reopen" quiet do toggle(deal.id)
+            else
+              button "Mark won" quiet do toggle(deal.id)
+            button "Remove" quiet do remove(deal.id)
+
+page About at "/about"
+  heading "One language, start to finish"
+  text "The rules, the math and the screen you just used are one BOLD file. The compiler checked every name and type in it, then wrote only the JavaScript this page needs."
+  button "Back to the pipeline" goto Pipeline

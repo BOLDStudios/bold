@@ -1,0 +1,104 @@
+// Every app-layer feature on one page, driven by test/browser.mjs.
+app "Feature & <Test>"
+  theme light
+
+struct Todo { id: Int, text: String, done: Bool, tags: [String] }
+struct Filter { text: String, on: Bool }
+
+fn double(n: Int) -> Int { return n * 2 }
+
+state count = 0
+state todos = [Todo { id: 1, text: "one", done: false, tags: ["a"] }, Todo { id: 2, text: "two", done: true, tags: [] }]
+state nums: [Int] = []
+state filter = Filter { text: "", on: false }
+state note = "hello"
+state log = ""
+state price = 2.5
+state next = 3
+state site = "https://boldstudios.io"
+
+derive twice = double(count)
+derive quad = twice * 2
+derive undone = 0 + todos.length()
+
+action bump(by: Int) { count = count + by }
+action check() {
+    count = 100
+    log = "{twice}/{quad}"
+}
+action addTodo() {
+    todos = todos.add(Todo { id: next, text: "t{next}", done: false, tags: [] })
+    next = next + 1
+}
+action reverse() {
+    mut out: [Todo] = []
+    mut i = todos.length() - 1
+    while i >= 0 {
+        out = out.add(todos[i])
+        i = i - 1
+    }
+    todos = out
+}
+action rotate() {
+    let first = todos[0]
+    todos = todos.removeAt(0)
+    todos = todos.add(first)
+}
+action fill(n: Int) {
+    nums = []
+    for i in 0..n { nums = nums.add(i) }
+}
+action tag(i: Int) { todos[i].tags = todos[i].tags.add("x{todos[i].tags.length()}") }
+action crash() {
+    count = 55
+    todos[99].done = true
+}
+
+page Home at "/"
+  title "Count {count}"
+  text "twice {twice}, quad {quad}, price {price}, log {log}" active count > 2
+  row
+    button "Plus" do count = count + 1
+    button "Bump" do bump(10)
+    button "Check" do check()
+    button "Crash" do crash()
+    button "Off" disabled count < 5 do bump(-count)
+  if count == 0
+    text "zero"
+  else if count < 3
+    text "low {count}"
+  else
+    section "High"
+      text "high {count}"
+      if filter.on
+        text "nested {filter.text}"
+  input "Filter" bind filter.text
+  check "Filter on" bind filter.on
+  area "Note" bind note
+  verse "{note}" "Ref {count}"
+  row
+    button "Add" do addTodo()
+    button "Reverse" do reverse()
+    button "Rotate" do rotate()
+    button "Fill" do fill(5)
+    button "Empty" do fill(0)
+  list
+    each t, i in todos by t.id
+      item "{t.text}" "at {i}" active t.done
+        check "done {t.done}" bind todos[i].done
+        button "Drop" quiet do todos = todos.removeAt(i)
+        button "Tag" quiet do tag(i)
+        if t.done
+          text "finished {t.id} of {count}"
+        each g in t.tags
+          text "#{g}"
+  each n in nums
+    if n % 2 == 0
+      text "even {n}"
+  link "Site {count}" "{site}/{count}"
+  button "Bad link" do site = "javascript:alert(1)//"
+  image "https://example.com/{count}.png" "pic {count}"
+  button "Go" goto Two
+
+page Two at "/two & more"
+  heading "Second {count}"

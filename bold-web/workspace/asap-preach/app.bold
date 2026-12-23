@@ -1,0 +1,21 @@
+// ASAP Preach: an artist site to fill in. Change the lines under data catalog.
+
+app "ASAP Preach" "Music."
+  theme ember
+
+data catalog
+  item "Your newest release" "Put the title here, and a line about it."
+  item "The one before it" "What is this song about?"
+  item "A live recording" "Where was it?"
+  item "The first one" "How did it start?"
+
+page Music at "/" icon "music"
+  hero
+    title "ASAP Preach"
+    subtitle "Music with a message."
+    button "Hear the music" goto Catalog
+
+page Catalog at "/music" icon "play"
+  heading "The music"
+  grid 2 from catalog
+  cta "Back" goto Music

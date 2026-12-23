@@ -1,183 +1,233 @@
 // bld, the CLI for BOLD, the in-house programming language of BOLD Ventures.
 // Built in Rust. One binary, no runtime dependencies.
 //
-//   bld run <file>.bold     lex, parse, type-check, execute
-//   bld check <file>.bold   lex, parse, type-check only
-//   bld fmt <file>.bold     normalize indentation in place
+//   bld run <file>.bold            check and execute a program
+//   bld build <file>.bold [dir]    build an app (or a program, as JavaScript)
+//   bld dev <file>.bold [port]     serve an app and reload it on every save
+//   bld check <file>.bold          check only
+//   bld fmt <file>.bold            normalize indentation in place
+//   bld base <file>.bold           what an app keeps in BOLD Base
+//   bld base push <file>.bold      set that up in your database
+//   bld lsp                        the language server editors talk to
 //
 // Designed and Developed by BOLD Studios.
 
-mod codegen;
-mod lexer;
-mod parser;
-mod typechecker;
+mod base;
+mod data;
+mod dev;
+mod lsp;
 
+use bld::bundle::{self, Bundle};
+use bld::{app, codegen, Issue};
 use std::fs;
+use std::io::{self, BufWriter, IsTerminal, Write};
+use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::time::Instant;
 
-const GOLD: &str = "\x1b[38;5;179m";
-const RED: &str = "\x1b[31m";
-const GREEN: &str = "\x1b[32m";
-const DIM: &str = "\x1b[2m";
-const RESET: &str = "\x1b[0m";
+/// Colors for a person at a terminal. Plain text when the output is going to
+/// a file or another program, or when NO_COLOR is set.
+struct Paint {
+    gold: &'static str,
+    red: &'static str,
+    green: &'static str,
+    dim: &'static str,
+    reset: &'static str,
+}
+
+fn paint() -> &'static Paint {
+    static PAINT: std::sync::OnceLock<Paint> = std::sync::OnceLock::new();
+    PAINT.get_or_init(|| {
+        if io::stdout().is_terminal() && io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none() {
+            Paint { gold: "\x1b[38;5;179m", red: "\x1b[31m", green: "\x1b[32m", dim: "\x1b[2m", reset: "\x1b[0m" }
+        } else {
+            Paint { gold: "", red: "", green: "", dim: "", reset: "" }
+        }
+    })
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if matches!(args.get(1).map(|s| s.as_str()), Some("--version" | "-V" | "version")) {
+        println!("bld {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    if args.get(1).map(|s| s.as_str()) == Some("lsp") {
+        lsp::serve();
+    }
     if args.len() < 3 {
         usage();
         exit(1);
     }
     let cmd = args[1].as_str();
-    let file = args[2].as_str();
-
-    if !file.ends_with(".bold") {
-        eprintln!("{}error{} BOLD source files end in .bold", RED, RESET);
-        exit(1);
+    if cmd == "base" {
+        let push = args[2] == "push";
+        let file = args.get(if push { 3 } else { 2 }).unwrap_or_else(|| fail("name the app, such as: bld base push app.bold"));
+        let site = args.iter().position(|a| a == "--site").map(|i| args.get(i + 1).map_or("", |s| s.as_str()));
+        base::command(file, push, site);
+        return;
     }
-
-    let source = match fs::read_to_string(file) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("{}error{} cannot read {}: {}", RED, RESET, file, e);
-            exit(1);
+    let file = args[2].as_str();
+    if !["run", "build", "dev", "check", "fmt"].contains(&cmd) {
+        fail(&format!("unknown command: {}", cmd));
+    }
+    if !file.ends_with(".bold") {
+        fail("BOLD source files end in .bold");
+    }
+    if cmd == "fmt" {
+        let source = fs::read_to_string(file).unwrap_or_else(|e| fail(&format!("cannot read {}: {}", file, e)));
+        let formatted = bld::format::format(&source);
+        if formatted == source {
+            println!("{}ok{}    {} already formatted", paint().green, paint().reset, file);
+        } else {
+            fs::write(file, &formatted).unwrap_or_else(|e| fail(&format!("cannot write {}: {}", file, e)));
+            println!("{}ok{}    formatted {}", paint().green, paint().reset, file);
         }
-    };
+        return;
+    }
+    let source = open(file);
+    let is_app = app::is_app(&source.text);
+    if !is_app && bundle::is_part(&source.text) {
+        fail(&format!("{} is part of an app. Use the file that starts with app, and imports this one", file));
+    }
 
     match cmd {
-        "run" => {
-            let prog = compile(&source, file);
-            let t0 = Instant::now();
-            if let Err((line, msg)) = codegen::Runtime::run(&prog) {
-                diagnostic(file, &source, line, &msg, "runtime error");
-                exit(1);
-            }
-            eprintln!(
-                "{}{} finished in {:?}{}",
-                DIM,
-                file,
-                t0.elapsed(),
-                RESET
-            );
+        "run" if is_app => fail(&format!("{} is an app. Use: bld dev {}  (or bld build {})", file, file, file)),
+        "run" => run(&source, file),
+        "build" => {
+            let dir = args.get(3).map(PathBuf::from);
+            build(&source, file, is_app, dir)
         }
-        "check" => {
-            let t0 = Instant::now();
-            let prog = compile(&source, file);
-            println!(
-                "{}ok{}    {} compiles clean ({} function(s), {} struct(s)) in {:?}",
-                GREEN,
-                RESET,
-                file,
-                prog.fns.len(),
-                prog.structs.len(),
-                t0.elapsed()
-            );
+        "dev" if !is_app => fail(&format!("{} is a program, not an app. Use: bld run {}", file, file)),
+        "dev" => {
+            let live = args[3..].iter().any(|a| a == "--live");
+            let port = args[3..].iter().find(|a| *a != "--live");
+            let port = port.map_or(4321, |p| p.parse().unwrap_or_else(|_| fail("the port must be a number")));
+            dev::serve(Path::new(file), port, live)
         }
-        "fmt" => {
-            let formatted = format_source(&source);
-            if formatted != source {
-                if let Err(e) = fs::write(file, &formatted) {
-                    eprintln!("{}error{} cannot write {}: {}", RED, RESET, file, e);
-                    exit(1);
-                }
-                println!("{}ok{}    formatted {}", GREEN, RESET, file);
+        _ => {
+            let t0 = Instant::now();
+            let what = if is_app {
+                // An app that is not connected to a real database yet still checks clean.
+                let options = app::Options { base: Some("dev".into()), runs: vec![] };
+                let b = bld::build_with(&source.text, &options).unwrap_or_else(|e| report(&source, &e));
+                format!("{} page(s)", b.pages.len())
             } else {
-                println!("{}ok{}    {} already formatted", GREEN, RESET, file);
+                let p = bld::check(&source.text).unwrap_or_else(|e| report(&source, &e));
+                format!("{} function(s), {} struct(s)", p.fns.len(), p.structs.len())
+            };
+            println!("{}ok{}    {} compiles clean ({}) in {:?}", paint().green, paint().reset, file, what, t0.elapsed());
+        }
+    }
+}
+
+/// Read a file and everything it imports, or say what is missing and stop.
+fn open(file: &str) -> Bundle {
+    if let Err(e) = fs::read_to_string(file) {
+        fail(&format!("cannot read {}: {}", file, e));
+    }
+    gather(Path::new(file)).unwrap_or_else(|(b, gaps)| {
+        for (at, line, message) in &gaps {
+            eprintln!("{}error{} [{}:{}] {}", paint().red, paint().reset, b.files[*at], line, message);
+        }
+        exit(1)
+    })
+}
+
+pub fn gather(file: &Path) -> Result<Bundle, (Bundle, Vec<bundle::Gap>)> {
+    bundle::gather(&file.to_string_lossy(), &mut |path| fs::read_to_string(path).map_err(|e| format!("cannot read {}: {}", path, e)))
+}
+
+/// The runs of lines of an app split across files. The names end up in the
+/// page, for its error messages, so they start at the folder of the app and
+/// say nothing about the computer it was built on.
+pub fn runs(source: &Bundle) -> Vec<(usize, String, usize)> {
+    let home = Path::new(&source.files[0]).parent().unwrap_or(Path::new(""));
+    let short = |f: &str| {
+        let f = Path::new(f);
+        let name = f.strip_prefix(home).ok().or(f.file_name().map(Path::new)).unwrap_or(f);
+        name.to_string_lossy().replace('\\', "/")
+    };
+    source.runs().into_iter().map(|(at, file, line)| (at, short(&source.files[file]), line)).collect()
+}
+
+fn run(source: &Bundle, file: &str) {
+    let program = bld::check(&source.text).unwrap_or_else(|e| report(source, &e));
+    let module = codegen::compile(&program)
+        .unwrap_or_else(|(line, message)| report(source, &[Issue { kind: "compile error", line, message }]));
+    let mut out = BufWriter::new(io::stdout().lock());
+    let t0 = Instant::now();
+    let result = codegen::vm::run(
+        &module,
+        &mut |line| {
+            // A closed pipe (bld run x.bold | head) is a normal way to stop.
+            if writeln!(out, "{}", line).is_err() {
+                exit(0);
             }
-        }
-        other => {
-            eprintln!("{}error{} unknown command: {}", RED, RESET, other);
-            usage();
-            exit(1);
-        }
+        },
+        None,
+    );
+    let took = t0.elapsed();
+    let _ = out.flush();
+    match result {
+        Ok(()) => eprintln!("{}{} finished in {:?}{}", paint().dim, file, took, paint().reset),
+        Err((line, message)) => report(source, &[Issue { kind: "runtime error", line, message }]),
     }
 }
 
-fn compile(source: &str, file: &str) -> parser::Program {
-    let toks = match lexer::lex(source) {
-        Ok(t) => t,
-        Err((line, msg)) => {
-            diagnostic(file, source, line, &msg, "syntax error");
-            exit(1);
-        }
+fn build(source: &Bundle, file: &str, is_app: bool, dir: Option<PathBuf>) {
+    let t0 = Instant::now();
+    let path = Path::new(file);
+    let dir = dir.unwrap_or_else(|| path.parent().unwrap_or(Path::new("")).join("dist"));
+    let (name, text, what) = if is_app {
+        let options = app::Options { base: None, runs: runs(source) };
+        let b = bld::build_with(&source.text, &options).unwrap_or_else(|e| report(source, &e));
+        ("index.html".to_string(), b.html, format!("\"{}\", {} page(s)", b.name, b.pages.len()))
+    } else {
+        let js = bld::to_js(&source.text).unwrap_or_else(|e| report(source, &e));
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        (format!("{}.js", stem), js, "program".to_string())
     };
-    let mut p = parser::Parser::new(toks);
-    let prog = match p.parse_program() {
-        Ok(p) => p,
-        Err((line, msg)) => {
-            diagnostic(file, source, line, &msg, "parse error");
-            exit(1);
-        }
-    };
-    if let Err((line, msg)) = typechecker::Checker::check(&prog) {
-        diagnostic(file, source, line, &msg, "type error");
-        exit(1);
-    }
-    prog
+    let took = t0.elapsed();
+    let out = dir.join(name);
+    let size = text.len() as f64 / 1024.0;
+    fs::create_dir_all(&dir)
+        .and_then(|_| fs::write(&out, text))
+        .unwrap_or_else(|e| fail(&format!("cannot write {}: {}", out.display(), e)));
+    println!("{}ok{}    built {} in {:?}", paint().green, paint().reset, what, took);
+    println!("{}out{}   {} ({:.1} KB)", paint().dim, paint().reset, out.display(), size);
 }
 
-fn diagnostic(file: &str, source: &str, line: usize, msg: &str, kind: &str) {
-    eprintln!("{}{}{} [{}:{}] {}", RED, kind, RESET, file, line, msg);
-    if line >= 1 {
-        if let Some(src_line) = source.lines().nth(line - 1) {
-            eprintln!("  {}{} |{} {}", GOLD, line, RESET, src_line.trim_end());
-        }
-    }
+pub fn fail(msg: &str) -> ! {
+    eprintln!("{}error{} {}", paint().red, paint().reset, msg);
+    exit(1)
 }
 
-fn format_source(source: &str) -> String {
-    // v1 formatter: normalize indentation to 4 spaces per brace depth.
-    let mut out = String::new();
-    let mut depth: usize = 0;
-    for raw in source.lines() {
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            out.push('\n');
-            continue;
-        }
-        let opens = braces(trimmed, '{');
-        let closes = braces(trimmed, '}');
-        let this_depth = if trimmed.starts_with('}') {
-            depth.saturating_sub(1)
-        } else {
-            depth
-        };
-        out.push_str(&"    ".repeat(this_depth));
-        out.push_str(trimmed);
-        out.push('\n');
-        depth = (depth + opens).saturating_sub(closes);
-    }
-    out
-}
-
-fn braces(line: &str, which: char) -> usize {
-    let mut count = 0;
-    let mut in_str = false;
-    let mut in_comment = false;
-    let chars: Vec<char> = line.chars().collect();
-    for i in 0..chars.len() {
-        let c = chars[i];
-        if in_comment {
-            break;
-        }
-        if c == '"' {
-            in_str = !in_str;
-        }
-        if !in_str && c == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
-            in_comment = true;
-            continue;
-        }
-        if !in_str && c == which {
-            count += 1;
+pub fn report(source: &Bundle, issues: &[Issue]) -> ! {
+    for i in issues {
+        let (at, line) = source.place(i.line);
+        eprintln!("{}{}{} [{}:{}] {}", paint().red, i.kind, paint().reset, source.files[at], line, i.message);
+        if let Some(text) = source.text.lines().nth(i.line.saturating_sub(1)) {
+            eprintln!("  {}{} |{} {}", paint().gold, line, paint().reset, text.trim_end());
         }
     }
-    count
+    if issues.len() > 1 {
+        eprintln!("{} problems found", issues.len());
+    }
+    exit(1)
 }
 
 fn usage() {
-    eprintln!("{}bld{} 1.0.0, the CLI for the BOLD programming language", GOLD, RESET);
+    eprintln!("{}bld{} {}, the CLI for the BOLD programming language", paint().gold, paint().reset, env!("CARGO_PKG_VERSION"));
     eprintln!("Usage:");
-    eprintln!("  bld run <file>.bold     compile and execute");
-    eprintln!("  bld check <file>.bold   compile only, report diagnostics");
-    eprintln!("  bld fmt <file>.bold     format source in place");
+    eprintln!("  bld run <file>.bold            check and execute a program");
+    eprintln!("  bld build <file>.bold [dir]    build an app, or a program as JavaScript");
+    eprintln!("  bld dev <file>.bold [port]     serve an app and reload it on every save.");
+    eprintln!("                                 Accounts and shared data stay on this computer;");
+    eprintln!("                                 add --live to use the app's real BOLD Base");
+    eprintln!("  bld check <file>.bold          report problems without running");
+    eprintln!("  bld fmt <file>.bold            format source in place");
+    eprintln!("  bld base <file>.bold           show what an app keeps in BOLD Base");
+    eprintln!("  bld base push <file>.bold      set that up in your database");
+    eprintln!("  bld lsp                        start the language server for editors");
 }

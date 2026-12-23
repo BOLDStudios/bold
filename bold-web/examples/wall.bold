@@ -1,0 +1,103 @@
+// A shared wall: what is posted here is kept on a server, so everyone who
+// opens the page sees it.
+// Run it:  bld dev bold-web/examples/wall.bold
+// bld dev includes a small data server under /data/ to build against.
+// To go live, change the addresses to your own server.
+
+app "Prayer Wall" "A shared wall written in BOLD."
+  theme gold
+
+struct Request {
+    id: Int
+    name: String
+    text: String
+    praying: Int
+}
+
+// What is sent when someone shares. The server gives it its id.
+struct NewRequest {
+    name: String
+    text: String
+    praying: Int
+}
+
+struct Count {
+    praying: Int
+}
+
+saved state name = ""
+state text = ""
+state sending = false
+state problem = ""
+
+load wall: [Request] from "/data/requests"
+
+derive ready = name.trim() != "" && text.trim() != "" && !sending
+
+action share() {
+    if !ready { return }
+    sending = true
+    problem = ""
+    send NewRequest { name: name.trim(), text: text.trim(), praying: 0 } to "/data/requests" then shared else failed
+}
+
+action shared(saved: Request) {
+    wall.value = wall.value.add(saved)
+    text = ""
+    sending = false
+}
+
+action failed(reason: String) {
+    problem = reason
+    sending = false
+}
+
+action pray(id: Int) {
+    for r, i in wall.value {
+        if r.id == id {
+            wall.value[i].praying = r.praying + 1
+            send Count { praying: r.praying + 1 } to "/data/requests/{id}" as "PATCH" else failed
+        }
+    }
+}
+
+action remove(id: Int) {
+    for r, i in wall.value {
+        if r.id == id {
+            wall.value = wall.value.removeAt(i)
+            send to "/data/requests/{id}" as "DELETE" else failed
+            return
+        }
+    }
+}
+
+page Wall at "/"
+  hero
+    title "Prayer Wall"
+    subtitle "Share a request. Everyone who opens this page sees it."
+
+  card
+    input "Your name" bind name
+    area "What can we pray for?" bind text
+    row spread
+      text "{problem}" small active problem != ""
+      button "Share" disabled !ready do share()
+
+  if wall.loading
+    text "Loading the wall..." center
+  else if wall.failed
+    card "The wall could not be loaded" "{wall.error}"
+  else if wall.value.length() == 0
+    text "Nothing here yet. Be the first." center
+  else
+    column
+      each r in wall.value.reversed() by r.id
+        card
+          row top
+            avatar "{r.name}"
+            column tight
+              text "{r.name}" strong
+              text "{r.text}"
+              row tight
+                button "Praying ({r.praying})" quiet small do pray(r.id)
+                button "Remove" quiet small do remove(r.id)

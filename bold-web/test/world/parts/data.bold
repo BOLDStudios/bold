@@ -1,0 +1,15 @@
+struct Person {
+    id: Int
+    name: String
+}
+
+struct Fact {
+    text: String
+}
+
+state people: [Person] = [
+    Person { id: 7, name: "Ana Lopez" },
+    Person { id: 8, name: "Ben / Okoro" }
+]
+
+state growth: [Float] = [1.5, 2.25, 2.0, 4.75, 7.5]

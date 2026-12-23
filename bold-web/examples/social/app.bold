@@ -1,0 +1,151 @@
+// The heart of BOLD Social, written in BOLD: accounts, a live feed with
+// photos, prayer, replies, profiles and settings, on BOLD Base.
+// Try it:     bld dev bold-web/examples/social/app.bold
+// Publish it: put your own bb_pk_ key below, then
+//             BOLD_BASE_SECRET=bb_sk_... bld base push bold-web/examples/social/app.bold
+//             bld build bold-web/examples/social/app.bold
+
+app "BOLD Social" "Share what God is doing."
+  theme midnight and light
+    accent "#2a5cff"
+    radius 16
+  layout sidebar
+
+base "dev"
+
+import "data.bold"
+import "cards.bold"
+
+state draft = ""
+state picture = ""
+state praying = false
+
+derive left = 500 - draft.length()
+derive ready = (draft.trim() != "" || picture != "") && left >= 0
+derive news = feed.value.filter(p => p.kind == "post")
+derive prayers = feed.value.filter(p => p.kind == "prayer")
+
+action publish(kind: String) {
+    if !ready { return }
+    add Post { author: account.name, text: draft.trim(), photo: picture, kind: kind } to posts
+    draft = ""
+    picture = ""
+    praying = false
+    if kind == "prayer" { toast "Your prayer request is up" }
+}
+
+key "n" do goto Home
+key "p" do goto Prayer
+key "y" do goto You
+
+page Home at "/" icon "home" narrow
+  heading "Home"
+  if account.signedIn
+    card
+      Composer("What is God doing?", "post")
+  else
+    card
+      row spread
+        text "Join to post, pray and reply." strong
+        button "Sign in or join" icon "user" goto You
+  if feed.loading
+    skeleton 3
+  else if feed.failed
+    text "The feed did not load: {feed.error}"
+  else if news.length() == 0
+    text "Nothing here yet. Say the first word."
+  else
+    each p in news by p.id
+      PostCard(p)
+    if feed.more
+      row center
+        button "Show more" quiet do more feed
+
+page Prayer at "/prayer" icon "heart" narrow
+  row spread
+    heading "Prayer"
+    if account.signedIn
+      button "Ask for prayer" icon "plus" do praying = true
+  verse "Bear one another's burdens, and so fulfill the law of Christ." "Galatians 6:2"
+  if feed.loading
+    skeleton 2
+  else if prayers.length() == 0
+    text "No requests right now."
+  else
+    each p in prayers by p.id
+      PostCard(p)
+
+page Thread(id: String) at "/post/{id}" narrow
+  shared replies from comments where post == id oldest every 5 seconds
+  state answer = ""
+  button "Back" plain icon "arrow-left" goto back
+  each p in feed.value.filter(p => p.id == id) by p.id
+    PostCard(p)
+  if account.signedIn
+    row
+      input "Write a reply" bind answer do reply(id, answer)
+      button "Reply" icon "send" disabled answer.trim() == "" do reply(id, answer)
+  if replies.loading
+    skeleton 1
+  each c in replies.value by c.id
+    card
+      row tight top
+        avatar "{c.author}" small
+        column tight
+          row tight
+            link "{c.author}" strong goto Person(c.owner)
+            text "{ago(c.created, clock)}" small
+          text "{c.text}" bright
+        if c.owner == account.id
+          button "Delete reply" round plain small icon "trash" do remove c from comments
+
+page Person(id: String) at "/person/{id}" narrow
+  derive theirs = feed.value.filter(p => p.owner == id)
+  button "Back" plain icon "arrow-left" goto back
+  if theirs.length() == 0
+    text "Nothing from them in the latest posts."
+  else
+    row
+      avatar "{theirs[0].author}" as "face-{id}"
+      heading "{theirs[0].author}"
+    row
+      stat "Posts" "{theirs.length()}"
+      stat "Hearts" "{hearts.value.count(h => theirs.any(p => p.id == h.post))}"
+    each p in theirs by p.id
+      PostCard(p)
+
+page You at "/you" icon "user" narrow
+  derive own = feed.value.filter(p => p.owner == account.id)
+  state newName = ""
+  if account.signedIn
+    row
+      avatar "{account.name}"
+      column tight
+        heading "{account.name}"
+        text "{account.email}" small
+    row
+      stat "Posts" "{own.length()}"
+      stat "Hearts received" "{hearts.value.count(h => own.any(p => p.id == h.post))}"
+    if own.length() > 0
+      chart "Hearts on your latest posts" bars
+        each p, i in own.take(7) by p.id
+          point "Post {i + 1}" at heartsOn(p.id, hearts.value)
+    section "Settings"
+      row
+        input "Change your name" bind newName do rename(newName)
+        button "Save" quiet disabled newName.trim() == "" do rename(newName)
+      row spread
+        text "Light or dark"
+        tabs "Light or dark" bind look
+          option "Auto"
+          option "Light"
+          option "Dark"
+      button "Sign out" quiet icon "logout" do signOut()
+  else
+    heading "Welcome to BOLD Social"
+    text "One account to post, pray and reply."
+    card
+      SignIn()
+
+dialog "Ask for prayer" bind praying
+  Composer("How can we pray for you?", "prayer")

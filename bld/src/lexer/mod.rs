@@ -22,15 +22,21 @@ pub enum Tok {
     Int(i64),
     Float(f64),
     Str(String),
+    /// A string with `{expression}` holes in it.
+    Template(Vec<Part>),
     // punctuation
     LParen,
     RParen,
+    LBracket,
+    RBracket,
     LBrace,
     RBrace,
     Comma,
     Colon,
     Dot,
     DotDot,
+    /// `=>`, between the name of an item and the rule for it.
+    FatArrow,
     Arrow,
     // operators
     Assign,
@@ -51,22 +57,39 @@ pub enum Tok {
     Eof,
 }
 
-#[derive(Debug, Clone)]
+/// One piece of an interpolated string.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Part {
+    Text(String),
+    Code(Vec<Token>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Token {
     pub tok: Tok,
     pub line: usize,
+    /// True when this is the first token on its line. The parser uses it so a
+    /// statement never swallows the line below it.
+    pub first: bool,
 }
 
 pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
+    lex_at(src, 1)
+}
+
+/// Lex a fragment that starts at `first_line` of a larger file.
+pub fn lex_at(src: &str, first_line: usize) -> Result<Vec<Token>, (usize, String)> {
     let chars: Vec<char> = src.chars().collect();
     let mut toks: Vec<Token> = Vec::new();
     let mut i = 0usize;
-    let mut line = 1usize;
+    let mut line = first_line;
+    let mut last_line = 0usize;
 
     macro_rules! push {
-        ($t:expr) => {
-            toks.push(Token { tok: $t, line })
-        };
+        ($t:expr) => {{
+            toks.push(Token { tok: $t, line, first: line != last_line });
+            last_line = line;
+        }};
     }
 
     while i < chars.len() {
@@ -95,10 +118,13 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
         if c == '"' {
             let start_line = line;
             let mut s = String::new();
+            let mut parts: Vec<Part> = Vec::new();
             i += 1;
             loop {
-                if i >= chars.len() {
-                    return Err((start_line, "unterminated string literal".into()));
+                // A missing quote is found on its own line, not wherever the next
+                // quote happens to be.
+                if i >= chars.len() || chars[i] == '\n' {
+                    return Err((start_line, "this text never closes. Add the missing \", or write \\n for a new line".into()));
                 }
                 let ch = chars[i];
                 if ch == '"' {
@@ -112,6 +138,8 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
                         't' => s.push('\t'),
                         '"' => s.push('"'),
                         '\\' => s.push('\\'),
+                        '{' => s.push('{'),
+                        '}' => s.push('}'),
                         other => {
                             return Err((line, format!("unknown escape sequence \\{}", other)))
                         }
@@ -119,13 +147,35 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
                     i += 1;
                     continue;
                 }
-                if ch == '\n' {
-                    line += 1;
+                // `{name}` or `{a + b}` is a hole. A brace followed by anything
+                // that cannot start an expression stays ordinary text.
+                if ch == '{' && i + 1 < chars.len() && starts_hole(chars[i + 1]) {
+                    let end = hole_end(&chars, i + 1).ok_or((
+                        line,
+                        "this { opens a value inside the text but never closes. Add }, or write \\{ for a plain brace".to_string(),
+                    ))?;
+                    let code: String = chars[i + 1..end].iter().collect();
+                    if code.contains('\n') {
+                        return Err((line, "this { opens a value inside the text but does not close on its line".into()));
+                    }
+                    if !s.is_empty() {
+                        parts.push(Part::Text(std::mem::take(&mut s)));
+                    }
+                    parts.push(Part::Code(lex_at(&code, line)?));
+                    i = end + 1;
+                    continue;
                 }
                 s.push(ch);
                 i += 1;
             }
-            push!(Tok::Str(s));
+            if parts.is_empty() {
+                push!(Tok::Str(s));
+            } else {
+                if !s.is_empty() {
+                    parts.push(Part::Text(s));
+                }
+                push!(Tok::Template(parts));
+            }
             continue;
         }
 
@@ -153,6 +203,9 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
                     .parse()
                     .map_err(|_| (line, format!("invalid integer literal {}", num)))?;
                 push!(Tok::Int(v));
+            }
+            if i < chars.len() && (chars[i].is_alphabetic() || chars[i] == '_') {
+                return Err((line, format!("a number cannot run into a letter: {}{}", num, chars[i])));
             }
             continue;
         }
@@ -189,6 +242,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
         let matched2 = match two.as_str() {
             "->" => Some(Tok::Arrow),
             ".." => Some(Tok::DotDot),
+            "=>" => Some(Tok::FatArrow),
             "==" => Some(Tok::Eq),
             "!=" => Some(Tok::Ne),
             "<=" => Some(Tok::Le),
@@ -206,6 +260,8 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
         let matched1 = match c {
             '(' => Some(Tok::LParen),
             ')' => Some(Tok::RParen),
+            '[' => Some(Tok::LBracket),
+            ']' => Some(Tok::RBracket),
             '{' => Some(Tok::LBrace),
             '}' => Some(Tok::RBrace),
             ',' => Some(Tok::Comma),
@@ -234,6 +290,85 @@ pub fn lex(src: &str) -> Result<Vec<Token>, (usize, String)> {
     toks.push(Token {
         tok: Tok::Eof,
         line,
+        first: true,
     });
     Ok(toks)
+}
+
+fn starts_hole(c: char) -> bool {
+    c.is_alphabetic() || c == '_' || c == '('
+}
+
+/// Index of the `}` that closes a hole opened just before `i`.
+fn hole_end(chars: &[char], mut i: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut in_str = false;
+    while i < chars.len() {
+        match chars[i] {
+            '\n' => return None,
+            '\\' if in_str => i += 1,
+            '"' => in_str = !in_str,
+            '{' if !in_str => depth += 1,
+            '}' if !in_str && depth == 0 => return Some(i),
+            '}' if !in_str => depth -= 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+impl Tok {
+    /// How a token reads in an error message.
+    pub fn show(&self) -> String {
+        let s = match self {
+            Tok::Fn => "fn",
+            Tok::Let => "let",
+            Tok::Mut => "mut",
+            Tok::Struct => "struct",
+            Tok::Import => "import",
+            Tok::If => "if",
+            Tok::Else => "else",
+            Tok::For => "for",
+            Tok::In => "in",
+            Tok::While => "while",
+            Tok::Return => "return",
+            Tok::True => "true",
+            Tok::False => "false",
+            Tok::Ident(n) => return n.clone(),
+            Tok::Int(v) => return v.to_string(),
+            Tok::Float(v) => return v.to_string(),
+            Tok::Str(s) => return format!("\"{}\"", s),
+            Tok::Template(_) => "a text value",
+            Tok::LParen => "(",
+            Tok::RParen => ")",
+            Tok::LBracket => "[",
+            Tok::RBracket => "]",
+            Tok::LBrace => "{",
+            Tok::RBrace => "}",
+            Tok::Comma => ",",
+            Tok::Colon => ":",
+            Tok::Dot => ".",
+            Tok::DotDot => "..",
+            Tok::FatArrow => "=>",
+            Tok::Arrow => "->",
+            Tok::Assign => "=",
+            Tok::Eq => "==",
+            Tok::Ne => "!=",
+            Tok::Lt => "<",
+            Tok::Gt => ">",
+            Tok::Le => "<=",
+            Tok::Ge => ">=",
+            Tok::Plus => "+",
+            Tok::Minus => "-",
+            Tok::Star => "*",
+            Tok::Slash => "/",
+            Tok::Percent => "%",
+            Tok::AndAnd => "&&",
+            Tok::OrOr => "||",
+            Tok::Bang => "!",
+            Tok::Eof => "the end",
+        };
+        s.to_string()
+    }
 }

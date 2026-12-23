@@ -1,0 +1,7 @@
+page Home at "/" icon "home"
+  hero
+    title "Build BOLD. Build for the Kingdom."
+    subtitle "One family of companies. One standard of excellence."
+    button "See the portfolio" icon "arrow-right" goto Portfolio
+  grid 2 from ventures
+  verse "Unless the Lord builds the house, the builders labor in vain." "Psalm 127:1"

@@ -1,0 +1,72 @@
+// BOLD Foundation: a giving ledger. Every dollar tracked, every gift honored.
+// It starts empty, and what you add is saved on this device.
+
+app "BOLD Foundation" "Every dollar tracked. Every gift honored."
+  theme midnight and light
+    accent "#16a34a"
+
+struct Gift {
+    id: Int
+    from: String
+    to: String
+    amount: Int
+}
+
+saved state gifts: [Gift] = []
+saved state goal = 1000
+state from = ""
+state amount = ""
+state to = "Families"
+
+fn given(all: [Gift], to: String) -> Int {
+    return all.filter(g => g.to == to).sum(g => g.amount)
+}
+
+// What was typed, with a dollar sign or commas left out.
+derive dollars = amount.split("$").join("").split(",").join("").toInt(0)
+derive total = gifts.sum(g => g.amount)
+derive ready = from.trim() != "" && dollars > 0
+
+action give() {
+    if !ready { return }
+    gifts = gifts.add(Gift { id: now(), from: from.trim(), to: to, amount: dollars })
+    from = ""
+    amount = ""
+}
+
+action undo(old: [Gift]) {
+    gifts = old
+}
+
+action take(gift: Gift) {
+    let old = gifts
+    gifts = gifts.filter(g => g.id != gift.id)
+    toast "Gift removed" "Undo" do undo(old)
+}
+
+page Trust at "/" icon "heart"
+  heading "Giving"
+  row
+    stat "Given to date" "${total}"
+    stat "Gifts" "{gifts.length()}"
+    chart "Where it goes" bars
+      point "Families" "${given(gifts, "Families")}" at given(gifts, "Families")
+      point "Missions" "${given(gifts, "Missions")}" at given(gifts, "Missions")
+      point "Schools" "${given(gifts, "Schools")}" at given(gifts, "Schools")
+  progress "Toward the goal" "${total} of ${goal}" at total of goal
+  card
+    row
+      input "Given by" bind from
+      input "Amount in dollars" bind amount do give()
+      select "For" bind to
+        option "Families"
+        option "Missions"
+        option "Schools"
+      button "Add gift" icon "plus" disabled !ready do give()
+  if gifts.length() == 0
+    text "No gifts yet. Add the first one above."
+  else
+    table "From" "For" "Amount" ""
+      each g in gifts.reversed() by g.id
+        line "{g.from}" "{g.to}" "${g.amount}"
+          button "Remove gift" round quiet small icon "trash" do take(g)

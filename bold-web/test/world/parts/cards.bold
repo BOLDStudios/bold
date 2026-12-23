@@ -1,0 +1,7 @@
+component PersonCard(p: Person)
+  card goto Person(p.id)
+    row
+      avatar "{p.name}" as "face-{p.id}"
+      text "{p.name}" strong as "name-{p.id}"
+    link "About {p.name}" goto Topic(p.name, 1)
+    button "Star" small do shut(p.name)

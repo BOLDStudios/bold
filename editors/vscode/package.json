@@ -1,0 +1,99 @@
+{
+  "name": "bold-language",
+  "displayName": "BOLD",
+  "description": "The BOLD programming language: highlighting, problems as you type, completion, help, formatting and a live preview.",
+  "version": "1.5.0",
+  "publisher": "boldstudios",
+  "private": true,
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BOLDStudios/bold"
+  },
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "bold",
+        "aliases": [
+          "BOLD",
+          "bold"
+        ],
+        "extensions": [
+          ".bold"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "bold",
+        "scopeName": "source.bold",
+        "path": "./syntaxes/bold.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "bold",
+        "path": "./snippets/bold.json"
+      }
+    ],
+    "configuration": {
+      "title": "BOLD",
+      "properties": {
+        "bold.bldPath": {
+          "type": "string",
+          "default": "bld",
+          "description": "Where the bld program is. Leave this as bld if it is on your PATH."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "bold.preview",
+        "title": "BOLD: Preview App",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "bold.preview",
+          "when": "resourceLangId == bold",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "bold.preview",
+          "when": "editorLangId == bold"
+        }
+      ]
+    },
+    "configurationDefaults": {
+      "[bold]": {
+        "editor.tabSize": 2,
+        "editor.insertSpaces": true,
+        "editor.wordBasedSuggestions": "off"
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.js --bundle --platform=node --format=cjs --external:vscode --minify --outfile=dist/extension.js",
+    "test": "node test.mjs",
+    "package": "npm run build && vsce package --no-dependencies --skip-license"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
+    "vscode-languageclient": "^9.0.1",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.0.0"
+  }
+}

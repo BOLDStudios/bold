@@ -1,9 +1,14 @@
 [package]
 name = "bld"
-version = "1.0.0"
+version = "1.5.0"
 edition = "2021"
 description = "bld, the CLI and compiler for BOLD, the in-house programming language of BOLD Ventures"
 license = "UNLICENSED"
+
+[lib]
+name = "bld"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
 
 [[bin]]
 name = "bld"

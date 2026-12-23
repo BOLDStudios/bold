@@ -1,0 +1,586 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "BOLD",
+  "scopeName": "source.bold",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#app"
+    },
+    {
+      "include": "#element"
+    },
+    {
+      "include": "#code"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.double-slash.bold",
+      "match": "//.*$"
+    },
+    "app": {
+      "patterns": [
+        {
+          "match": "^\\s*(component)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            },
+            "2": {
+              "name": "entity.name.type.bold"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(action)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            },
+            "2": {
+              "name": "entity.name.function.bold"
+            }
+          }
+        },
+        {
+          "begin": "^\\s*(page)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            },
+            "2": {
+              "name": "entity.name.section.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\b(at|icon|quiet|narrow)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "match": "^\\s*(theme)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)(?:\\s+(and)\\s+([\\p{L}_][\\p{L}\\p{N}_]*))?",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            },
+            "2": {
+              "name": "constant.other.theme.bold"
+            },
+            "3": {
+              "name": "keyword.other.clause.bold"
+            },
+            "4": {
+              "name": "constant.other.theme.bold"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(layout)\\s+(sidebar)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            },
+            "2": {
+              "name": "constant.other.layout.bold"
+            }
+          }
+        },
+        {
+          "begin": "^\\s*(base|one)\\b(?=\\s+\\\")",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\b(at|only)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "^\\s*(collection)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            },
+            "2": {
+              "name": "entity.name.section.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\b(of)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "match": "^\\s*(read|write)\\s+(everyone|members|owner)\\b",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.bold"
+            },
+            "2": {
+              "name": "constant.language.bold"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(photos)\\s*(?=$|//)",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.bold"
+            }
+          }
+        },
+        {
+          "begin": "^\\s*(shared)\\b(?=\\s+[\\p{L}_][\\p{L}\\p{N}_]*\\s+from\\b)",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\b(from|where|mine|take|oldest|every|seconds?|minutes?|hours?)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "^\\s*(every)\\b(?=\\s+\\d)",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#write"
+            },
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\b(seconds?|minutes?|hours?|do)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "^\\s*(key)\\b(?=\\s+\\\")",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#write"
+            },
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\b(do)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "include": "#write"
+        },
+        {
+          "match": "^\\s*(saved)\\s+(state)\\b",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.bold"
+            },
+            "2": {
+              "name": "keyword.declaration.bold"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(app|theme|layout|data|server|state|derive)\\b(?!\\s*[=(.\\[])",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(accent|background|panel|muted|radius|font|header)\\b(?=\\s+[\\\"\\d])",
+          "captures": {
+            "1": {
+              "name": "support.type.property-name.bold"
+            }
+          }
+        },
+        {
+          "begin": "^\\s*(load)\\b(?=\\s+[\\p{L}_][\\p{L}\\p{N}_]*\\s*:)",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.declaration.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.other.clause.bold",
+              "match": "\\bfrom\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "^\\s*(each)\\b",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.control.bold",
+              "match": "\\b(in|by)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "^\\s*(send)\\b(?!\\s*[=.])",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.control.bold",
+              "match": "\\b(to|as|then)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "match": "^\\s*(then)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)\\s*$",
+          "captures": {
+            "1": {
+              "name": "keyword.control.bold"
+            },
+            "2": {
+              "name": "entity.name.function.bold"
+            }
+          }
+        }
+      ]
+    },
+    "element": {
+      "begin": "^\\s*(hero|section|grid|row|column|card|list|item|title|subtitle|heading|text|stat|verse|image|spacer|avatar|badge|divider|icon|button|link|cta|input|area|check|select|option|tabs|table|line|dialog|slot|chart|point|progress|photo|menu|skeleton)\\b(?!\\s*[=(.\\[])",
+      "end": "$",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.tag.bold"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#write"
+        },
+        {
+          "match": "\\b(goto)\\s+(back)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.other.clause.bold"
+            },
+            "2": {
+              "name": "constant.language.bold"
+            }
+          }
+        },
+        {
+          "name": "keyword.other.clause.bold",
+          "match": "\\b(goto|from|bind|do|active|disabled|quiet|plain|bright|small|strong|center|spread|end|tight|top|secret|icon|round|at|of|as|bars|trend)\\b"
+        },
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "code": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#write"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "name": "constant.numeric.bold",
+          "match": "\\b\\d+(?:\\.\\d+)?\\b"
+        },
+        {
+          "match": "\\b(fn)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.function.bold"
+            },
+            "2": {
+              "name": "entity.name.function.bold"
+            }
+          }
+        },
+        {
+          "match": "\\b(struct)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.struct.bold"
+            },
+            "2": {
+              "name": "entity.name.type.bold"
+            }
+          }
+        },
+        {
+          "name": "keyword.control.bold",
+          "match": "\\b(if|else|for|in|while|return)\\b"
+        },
+        {
+          "name": "storage.type.bold",
+          "match": "\\b(let|mut|fn|struct)\\b"
+        },
+        {
+          "name": "keyword.control.import.bold",
+          "match": "\\bimport\\b"
+        },
+        {
+          "name": "constant.language.bold",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "support.type.bold",
+          "match": "\\b(Int|Float|String|Bool|Unit)\\b"
+        },
+        {
+          "name": "entity.name.type.bold",
+          "match": "\\b\\p{Lu}[\\p{L}\\p{N}_]*\\b"
+        },
+        {
+          "name": "entity.name.function.bold",
+          "match": "\\b[\\p{Ll}_][\\p{L}\\p{N}_]*(?=\\()"
+        },
+        {
+          "name": "variable.other.property.bold",
+          "match": "(?<=\\.)[\\p{L}_][\\p{L}\\p{N}_]*"
+        },
+        {
+          "name": "keyword.operator.bold",
+          "match": "->|=>|\\.\\.|==|!=|<=|>=|&&|\\|\\||[-+*/%<>=!]"
+        }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.bold",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.bold"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.bold"
+        }
+      },
+      "patterns": [
+        {
+          "name": "constant.character.escape.bold",
+          "match": "\\\\[nt\\\"\\\\{}]"
+        },
+        {
+          "name": "invalid.illegal.escape.bold",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.embedded.line.bold",
+          "begin": "\\{(?=[\\p{L}_(])",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.embedded.begin.bold"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.embedded.end.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#braces"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        }
+      ]
+    },
+    "braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "write": {
+      "patterns": [
+        {
+          "begin": "(?:^\\s*|(?<=\\bdo\\s)|(?<=\\{\\s))(add|change|remove)\\b(?=\\s+[\\p{L}_])(?!\\s*[=(.\\[])",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.control.bold",
+              "match": "\\b(to|in|from|then)\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "match": "(?:^\\s*|(?<=\\bdo\\s)|(?<=\\{\\s))(more)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.bold"
+            },
+            "2": {
+              "name": "variable.other.bold"
+            }
+          }
+        },
+        {
+          "match": "(?:^\\s*|(?<=\\bdo\\s)|(?<=\\{\\s))(goto)\\s+(back)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.bold"
+            },
+            "2": {
+              "name": "constant.language.bold"
+            }
+          }
+        },
+        {
+          "match": "(?:^\\s*|(?<=\\bdo\\s)|(?<=\\{\\s))(goto)\\b(?=\\s+[\\p{L}_])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.bold"
+            }
+          }
+        },
+        {
+          "begin": "(?:^\\s*|(?<=\\bdo\\s)|(?<=\\{\\s))(toast)\\b(?=\\s+\\\")",
+          "end": "$",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.bold"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "name": "keyword.control.bold",
+              "match": "\\bdo\\b"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

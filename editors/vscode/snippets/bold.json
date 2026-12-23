@@ -1,0 +1,179 @@
+{
+  "New app": {
+    "prefix": "app",
+    "body": [
+      "app \"${1:My App}\"",
+      "  theme ${2|midnight and light,gold,midnight,ember,light|}",
+      "",
+      "page Home at \"/\"",
+      "  heading \"${3:Welcome}\"",
+      "  $0"
+    ],
+    "description": "A new BOLD app with one page"
+  },
+  "Page": {
+    "prefix": "page",
+    "body": [
+      "page ${1:Name} at \"/${2:address}\"",
+      "  $0"
+    ],
+    "description": "A page of the app"
+  },
+  "Component": {
+    "prefix": "component",
+    "body": [
+      "component ${1:Name}(${2:item}: ${3:Type})",
+      "  $0"
+    ],
+    "description": "A reusable piece of interface"
+  },
+  "Action": {
+    "prefix": "action",
+    "body": [
+      "action ${1:name}() {",
+      "    $0",
+      "}"
+    ],
+    "description": "Code that changes state"
+  },
+  "Each": {
+    "prefix": "each",
+    "body": [
+      "each ${1:item} in ${2:items} by ${1:item}.id",
+      "  $0"
+    ],
+    "description": "Repeat for every item in a list"
+  },
+  "If, else": {
+    "prefix": "if",
+    "body": [
+      "if ${1:condition}",
+      "  $2",
+      "else",
+      "  $0"
+    ],
+    "description": "Show one thing or another"
+  },
+  "Load": {
+    "prefix": "load",
+    "body": [
+      "load ${1:items}: [${2:Type}] from \"${3:https://}\""
+    ],
+    "description": "Data fetched from a server and checked on arrival"
+  },
+  "Dialog": {
+    "prefix": "dialog",
+    "body": [
+      "dialog \"${1:Title}\" bind ${2:showing}",
+      "  $0"
+    ],
+    "description": "A window over the page, open while its state is true"
+  },
+  "Tabs": {
+    "prefix": "tabs",
+    "body": [
+      "tabs \"${1:Show}\" bind ${2:tab}",
+      "  option \"${3:All}\"",
+      "  option \"${4:Other}\""
+    ],
+    "description": "A row of choices where one is on"
+  },
+  "Table": {
+    "prefix": "table",
+    "body": [
+      "table \"${1:Name}\" \"${2:Email}\"",
+      "  each ${3:item} in ${4:items} by ${3:item}.id",
+      "    line \"{${3:item}.${5:name}}\" \"{${3:item}.${6:email}}\""
+    ],
+    "description": "A table with one line for every item"
+  },
+  "Icon button": {
+    "prefix": "round",
+    "body": [
+      "button \"${1:Remove}\" round quiet icon \"${2:trash}\" do ${3:remove}($0)"
+    ],
+    "description": "A round button that shows only an icon"
+  },
+  "Program": {
+    "prefix": "main",
+    "body": [
+      "import system",
+      "",
+      "fn main() {",
+      "    system.print(\"${1:Hello, World!}\")",
+      "}"
+    ],
+    "description": "A BOLD program"
+  },
+  "Page with a value": {
+    "prefix": "pageof",
+    "body": [
+      "page ${1:Post}(${2:id}: ${3|String,Int|}) at \"/${4:post}/{${2:id}}\"",
+      "  $0"
+    ],
+    "description": "A page for one thing, with its id in the address"
+  },
+  "Accounts and shared data": {
+    "prefix": "base",
+    "body": [
+      "base \"${1:dev}\"",
+      "",
+      "struct ${2:Post} {",
+      "    id: String",
+      "    owner: String",
+      "    created: Int",
+      "    ${3:text}: String",
+      "}",
+      "",
+      "collection ${4:posts} of ${2:Post}",
+      "  read ${5|everyone,members,owner|}",
+      "  write ${6|members,everyone|}",
+      "",
+      "shared ${7:feed} from ${4:posts} take 30",
+      "$0"
+    ],
+    "description": "People can sign in, and see what others add"
+  },
+  "Sign in": {
+    "prefix": "signin",
+    "body": [
+      "if account.signedIn",
+      "  text \"Hello, {account.name}\"",
+      "  $0",
+      "else",
+      "  SignIn()"
+    ],
+    "description": "Sign in and create an account, or what is behind it"
+  },
+  "Chart": {
+    "prefix": "chart",
+    "body": [
+      "chart \"${1:Title}\" ${2|bars,trend|}",
+      "  each ${3:item} in ${4:items} by ${3:item}.id",
+      "    point \"{${3:item}.${5:name}}\" at ${3:item}.${6:value}"
+    ],
+    "description": "A bar chart or a trend line"
+  },
+  "Menu": {
+    "prefix": "menu",
+    "body": [
+      "menu \"${1:More}\" round plain icon \"more\"",
+      "  button \"${2:Delete}\" icon \"trash\" do ${3:remove}($0)"
+    ],
+    "description": "A button that opens a list of actions"
+  },
+  "Toast with undo": {
+    "prefix": "toast",
+    "body": [
+      "toast \"${1:Deleted}\" \"Undo\" do ${2:restore}($0)"
+    ],
+    "description": "A short message with a way back"
+  },
+  "Import": {
+    "prefix": "import",
+    "body": [
+      "import \"${1:cards}.bold\"$0"
+    ],
+    "description": "Use what is in another file"
+  }
+}

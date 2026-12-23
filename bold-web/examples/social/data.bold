@@ -1,0 +1,83 @@
+// What BOLD Social keeps, and who may see and change it. BOLD Base fills in
+// id, owner and created, so nobody can post as somebody else.
+
+struct Post {
+    id: String
+    owner: String
+    created: Int
+    author: String
+    text: String
+    photo: String
+    kind: String
+}
+
+struct Comment {
+    id: String
+    owner: String
+    created: Int
+    author: String
+    post: String
+    text: String
+}
+
+struct Heart {
+    id: String
+    owner: String
+    post: String
+}
+
+collection posts of Post
+  read everyone
+  write members
+  photos
+
+collection comments of Comment
+  read everyone
+  write members
+
+collection hearts of Heart
+  read everyone
+  write members
+
+shared feed from posts take 40 every 8 seconds
+shared hearts from hearts take 400 every 8 seconds
+
+// Times such as "5 min ago" stay right while the app is open.
+state clock = now()
+every 1 minute do clock = now()
+
+fn heartsOn(post: String, all: [Heart]) -> Int {
+    return all.count(h => h.post == post)
+}
+
+fn loved(post: String, by: String, all: [Heart]) -> Bool {
+    return by != "" && all.any(h => h.post == post && h.owner == by)
+}
+
+action heart(p: Post) {
+    if !account.signedIn {
+        toast "Join to send hearts" "Join" do join()
+        return
+    }
+    let own = hearts.value.filter(h => h.post == p.id && h.owner == account.id)
+    if own.length() > 0 { remove own[0] from hearts } else { add Heart { post: p.id } to hearts }
+}
+
+action join() {
+    goto You
+}
+
+action restore(p: Post) {
+    add p to posts
+}
+
+action deletePost(p: Post) {
+    remove p from posts
+    toast "Post deleted" "Undo" do restore(p)
+}
+
+action reply(post: String, text: String) {
+    if text.trim() == "" { return }
+    add Comment { author: account.name, post: post, text: text.trim() } to comments
+    answer = ""
+}

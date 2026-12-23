@@ -1,0 +1,123 @@
+// A small social feed: components, saved data, icons, a custom theme.
+// Posts and your name are kept on this device between visits.
+// Work on it live:  bld dev bold-web/examples/feed.bold
+
+app "BOLD Feed" "A small social feed written in BOLD."
+  theme midnight
+    accent "#8b7cff"
+    radius 16
+  layout sidebar
+
+struct Post {
+    id: Int
+    author: String
+    text: String
+    likes: Int
+    liked: Bool
+    mine: Bool
+}
+
+// Newest first, or most liked first, or only the ones you liked.
+fn arrange(posts: [Post], show: String) -> [Post] {
+    let newest = posts.reversed()
+    if show == "Most liked" { return newest.sortBy(p => -p.likes) }
+    if show == "Liked by me" { return newest.filter(p => p.liked) }
+    return newest
+}
+
+fn plural(n: Int, word: String) -> String {
+    if n == 1 { return "1 {word}" }
+    return "{n} {word}s"
+}
+
+saved state me = "You"
+saved state nextId = 4
+saved state posts = [
+    Post { id: 1, author: "Andras Kovacs", text: "Shipped the new compiler today. One file in, one finished app out.", likes: 12, liked: false, mine: false },
+    Post { id: 2, author: "Grace Chapel", text: "Sunday's stream reached 112 countries. Whatever you do, work at it with all your heart.", likes: 31, liked: true, mine: false },
+    Post { id: 3, author: "Tamas Varga", text: "Rebuilt our booking page this morning. It loads before I finish clicking.", likes: 7, liked: false, mine: false }
+]
+state draft = ""
+state show = "Latest"
+
+derive shown = arrange(posts, show)
+derive room = 280 - draft.length()
+derive ready = draft.trim() != "" && room >= 0
+derive myPosts = posts.count(p => p.mine)
+derive myLikes = posts.filter(p => p.mine).sum(p => p.likes)
+
+action publish() {
+    if !ready { return }
+    posts = posts.add(Post { id: nextId, author: me, text: draft.trim(), likes: 0, liked: false, mine: true })
+    nextId = nextId + 1
+    draft = ""
+    show = "Latest"
+}
+
+action like(id: Int) {
+    for p, i in posts {
+        if p.id == id {
+            posts[i].liked = !p.liked
+            if p.liked { posts[i].likes = p.likes - 1 } else { posts[i].likes = p.likes + 1 }
+        }
+    }
+}
+
+action remove(id: Int) {
+    for p, i in posts {
+        if p.id == id {
+            posts = posts.removeAt(i)
+            return
+        }
+    }
+}
+
+component Composer()
+  card
+    row top
+      avatar "{me}"
+      column
+        area "What is on your heart?" bind draft
+        row spread
+          text "{room} left" small active room < 0
+          button "Post" small icon "send" disabled !ready do publish()
+
+component PostCard(p: Post)
+  card active p.liked
+    row top
+      avatar "{p.author}"
+      column tight
+        row tight
+          text "{p.author}" strong
+          if p.mine
+            badge "You"
+        text "{p.text}"
+        row tight
+          button "{plural(p.likes, "like")}" quiet small icon "heart" active p.liked do like(p.id)
+          slot
+
+page Feed at "/" icon "home"
+  row spread
+    heading "Feed"
+    tabs "Show" bind show
+      option "Latest"
+      option "Most liked"
+      option "Liked by me"
+  Composer()
+  if shown.length() == 0
+    text "Nothing here yet. Like a post, or write the first one." center
+  else
+    column
+      each p in shown by p.id
+        PostCard(p)
+          if p.mine
+            button "Delete" round quiet small icon "trash" do remove(p.id)
+
+page Profile at "/profile" icon "user"
+  hero
+    avatar "{me}"
+    title "{me}"
+    subtitle "{plural(myPosts, "post")} and {plural(myLikes, "like")} received"
+  row
+    input "Your name" bind me
+    button "Back to the feed" icon "arrow-left" goto Feed

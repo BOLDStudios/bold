@@ -1,0 +1,11 @@
+// BOLD Studios: services, and a contact form that keeps what people send.
+
+app "BOLD Studios" "Creative and platform builds."
+  theme midnight and light
+    accent "#8b5cf6"
+    radius 16
+
+base "dev"
+
+import "pages/services.bold"
+import "pages/contact.bold"

@@ -1,0 +1,10 @@
+page Services at "/" icon "star"
+  hero
+    title "Built BOLD, end to end."
+    subtitle "Platforms, daily content and artist sites from one team."
+    button "Start a project" icon "arrow-right" goto Contact
+  section "What we build"
+    grid 3
+      card "Platforms" "Full web apps on the BOLD stack."
+      card "Clipping" "Daily short-form content engines."
+      card "Artist sites" "Intake to live in under an hour."

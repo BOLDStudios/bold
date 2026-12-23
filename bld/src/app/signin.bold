@@ -1,0 +1,54 @@
+state signInTab = "Sign in"
+state signInName = ""
+state signInEmail = ""
+state signInPassword = ""
+state signInCode = ""
+
+action signInSubmit() {
+    if account.busy || signInEmail.trim() == "" || signInPassword == "" { return }
+    if signInTab == "Sign in" {
+        signIn(signInEmail.trim(), signInPassword)
+    } else {
+        signUp(signInName.trim(), signInEmail.trim(), signInPassword)
+    }
+    signInPassword = ""
+}
+
+action signInSubmitCode() {
+    enterCode(signInCode.trim())
+    signInCode = ""
+}
+
+action signInSubmitNew() {
+    newPassword(signInPassword)
+    signInPassword = ""
+}
+
+component SignIn()
+  column
+    if account.newPassword
+      input "New password" bind signInPassword secret do signInSubmitNew()
+      button "Save and sign in" disabled account.busy || signInPassword.length() < 8 do signInSubmitNew()
+    else if account.needsCode
+      input "Code from your email or app" bind signInCode do signInSubmitCode()
+      button "Continue" disabled account.busy || signInCode.trim() == "" do signInSubmitCode()
+    else
+?one      button "Continue with BOLD One" icon "user" disabled account.busy do signInWithBoldOne()
+?both      divider
+?mail      tabs "Sign in or create an account" bind signInTab
+?mail        option "Sign in"
+?mail        option "Create account"
+?mail      if signInTab == "Create account"
+?mail        input "Your name" bind signInName
+?mail      input "Email" bind signInEmail do signInSubmit()
+?mail      if signInTab == "Sign in"
+?mail        input "Password" bind signInPassword secret do signInSubmit()
+?mail      else
+?mail        input "Choose a password, 8 characters or more" bind signInPassword secret do signInSubmit()
+?mail      button "{signInTab}" disabled account.busy || signInEmail.trim() == "" || signInPassword == "" do signInSubmit()
+?mail      if signInTab == "Sign in"
+?mail        button "Forgot your password?" plain small disabled account.busy || signInEmail.trim() == "" do resetPassword(signInEmail.trim())
+    if account.error != ""
+      text "{account.error}" active true
+    if account.notice != ""
+      text "{account.notice}" small

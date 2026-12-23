@@ -1,0 +1,39 @@
+// BOLD One: one login and one subscription across every BOLD app.
+
+app "BOLD One" "One account unlocks the whole BOLD family."
+  theme midnight and light
+    accent "#2563eb"
+
+struct Plan {
+    name: String
+    price: Int
+    holds: String
+}
+
+fn plans() -> [Plan] {
+    return [
+        Plan { name: "Believer", price: 9, holds: "BOLD Social and BOLD Foundation" },
+        Plan { name: "Builder", price: 29, holds: "Adds the Studios tools and BOLD Code" },
+        Plan { name: "Kingdom", price: 79, holds: "Everything, with family accounts and priority" }
+    ]
+}
+
+saved state chosen = "Builder"
+
+component PlanCard(plan: Plan)
+  card active plan.name == chosen
+    text "{plan.name}" strong
+    stat "a month" "${plan.price}"
+    text "{plan.holds}" small
+    if plan.name == chosen
+      badge "Your choice" active true
+    else
+      button "Choose {plan.name}" quiet do chosen = plan.name
+
+page Plans at "/" icon "home"
+  hero
+    title "One account. Every BOLD app."
+    subtitle "Sign in once, and all of it is open to you."
+  grid 3
+    each plan in plans() by plan.name
+      PlanCard(plan)

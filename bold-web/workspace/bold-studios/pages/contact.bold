@@ -1,0 +1,45 @@
+struct Inquiry {
+    name: String
+    email: String
+    kind: String
+    about: String
+}
+
+// Anyone may send one. Only the person who sent it can read it back.
+collection inquiries of Inquiry
+  read owner
+  write everyone
+
+state name = ""
+state email = ""
+state kind = "Platform"
+state about = ""
+state sent = false
+
+derive ready = name.trim() != "" && email.contains("@") && about.trim() != ""
+
+action submit() {
+    if !ready { return }
+    add Inquiry { name: name.trim(), email: email.trim(), kind: kind, about: about.trim() } to inquiries
+    sent = true
+    about = ""
+    toast "Thank you. We have it."
+}
+
+page Contact at "/contact" icon "mail" narrow
+  heading "Start a project"
+  if sent
+    card "Thank you, {name}" "Your message is saved, and we will write to {email}."
+    button "Send another" quiet do sent = false
+  else
+    text "Tell us what you want to build."
+    input "Your name" bind name
+    input "Your email" bind email
+    row spread
+      text "What is it?"
+      tabs "What is it?" bind kind
+        option "Platform"
+        option "Clipping"
+        option "Artist site"
+    area "What should it do?" bind about
+    button "Send" icon "send" disabled !ready do submit()

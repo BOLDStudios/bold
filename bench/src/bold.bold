@@ -1,0 +1,65 @@
+app "Bench"
+
+struct Row { id: Int, label: String }
+
+state rows: [Row] = []
+state selected = 0
+state nextId = 1
+state seed = 1
+
+action pick(from: [String]) -> String {
+    seed = seed * 16807 % 2147483647
+    return from[seed % from.length()]
+}
+action make(n: Int) -> [Row] {
+    let a = ["pretty", "large", "big", "small", "tall", "short", "long", "handsome"]
+    let c = ["red", "yellow", "blue", "green", "pink", "brown", "purple", "white"]
+    let w = ["table", "chair", "house", "bbq", "desk", "car", "pony", "cookie"]
+    mut out: [Row] = []
+    for i in 0..n {
+        out = out.add(Row { id: nextId, label: "{pick(a)} {pick(c)} {pick(w)}" })
+        nextId = nextId + 1
+    }
+    return out
+}
+action create(n: Int) {
+    rows = make(n)
+    selected = 0
+}
+action append() {
+    for r in make(1000) { rows = rows.add(r) }
+}
+action update() {
+    for r, i in rows {
+        if i % 10 == 0 { rows[i].label = r.label + " !!!" }
+    }
+}
+action swap() {
+    if rows.length() > 998 {
+        let a = rows[1]
+        rows[1] = rows[998]
+        rows[998] = a
+    }
+}
+action remove(id: Int) {
+    for r, i in rows {
+        if r.id == id {
+            rows = rows.removeAt(i)
+            return
+        }
+    }
+}
+
+page Home at "/"
+  row
+    button "create1k" do create(1000)
+    button "create10k" do create(10000)
+    button "append1k" do append()
+    button "update" do update()
+    button "swap" do swap()
+    button "clear" do rows = []
+  grid 1
+    each r in rows by r.id
+      card "{r.id}" "{r.label}" active r.id == selected
+        button "select" quiet do selected = r.id
+        button "remove" quiet do remove(r.id)

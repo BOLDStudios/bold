@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "bench": "node build.mjs && node run.mjs" },
+  "devDependencies": {
+    "@babel/core": "*",
+    "@babel/preset-react": "*",
+    "babel-plugin-react-compiler": "1.0.0",
+    "esbuild": "*",
+    "playwright": "*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "svelte": "5.63.0"
+  }
+}

@@ -1,0 +1,177 @@
+// Exercises the whole core language. The expected output is language.out, and
+// both the bld runtime and the JavaScript build must produce it.
+import system
+
+struct Line {
+    name: String
+    price: Float
+    count: Int
+}
+
+struct Order {
+    id: Int
+    lines: [Line]
+    tags: [String]
+}
+
+fn total(o: Order) -> Float {
+    mut sum = 0.0
+    for l in o.lines {
+        sum = sum + l.price * l.count.toFloat()
+    }
+    return sum
+}
+
+fn fib(n: Int) -> Int {
+    if n < 2 { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn grid(w: Int, h: Int) -> [[Int]] {
+    mut rows: [[Int]] = []
+    for y in 0..h {
+        mut row: [Int] = []
+        for x in 0..w {
+            row = row.add(x * y)
+        }
+        rows = rows.add(row)
+    }
+    return rows
+}
+
+fn early(xs: [Int]) -> Int {
+    for x, i in xs {
+        if x == 7 { return i }
+    }
+    return -1
+}
+
+fn noisy(label: String, value: Bool) -> Bool {
+    system.print("checked {label}")
+    return value
+}
+
+fn main() {
+    // text
+    let who = "Ana"
+    system.print("Hi {who}, 2 + 3 = {(2 + 3)}, \{plain\} and { spaced }")
+    system.print("tab\tquote\"slash\\ {who.upper()}{who.lower()} {(" x ".trim())}|")
+    system.print("a,b,,c".split(",").length())
+    system.print("héllo".length())
+    system.print("abc".split(""))
+    system.print("one two".contains("two"))
+    system.print("a b&c/é😀?x=1~(ok)".encoded())
+    mut s = ""
+    for i in 0..5 { s = s + "{i}" }
+    s = s + s
+    system.print(s)
+
+    // numbers
+    system.print(-7 / 2)
+    system.print(-7 % 3)
+    system.print(7.5 % 2.0)
+    system.print(0.1 + 0.2)
+    system.print(6750.0)
+    system.print(1.0 / 3.0)
+    system.print(-0.0)
+    system.print(1.0 / 0.0)
+    system.print(100000000000000000000000.0)
+    system.print(0.0000001)
+    system.print(0.125.format(2))
+    system.print(-2.5.format(0))
+    system.print(9.995.format(2))
+    system.print(1234.5.format(2))
+    system.print(3.99.toInt() + 1)
+    system.print(" 42 ".toInt(0) + "x".toInt(-1) + "4.5".toInt(5))
+    system.print("2.5".toFloat(0.0) + "nope".toFloat(1.0))
+
+    // lists keep value semantics
+    let a = [1, 2, 3]
+    mut b = a
+    b = b.add(4)
+    b[0] = 10
+    system.print(a)
+    system.print(b)
+    let c = b
+    b[1] = 20
+    system.print(c)
+    system.print(b.removeAt(0))
+    system.print(b.contains(20) && !b.contains(2))
+    system.print(["x", "y"].join("-"))
+    for x in b {
+        b = b.add(x)
+    }
+    system.print(b.length())
+    mut g = grid(4, 3)
+    let kept = g[2]
+    g[2][3] = 99
+    system.print(g)
+    system.print(kept)
+    system.print(early([5, 6, 7, 8]))
+
+    // structs
+    mut order = Order { id: 7, lines: [], tags: ["new"] }
+    order.lines = order.lines.add(Line { name: "Mug", price: 12.5, count: 2 })
+    order.lines = order.lines.add(Line { count: 1, name: "Cap", price: 20.0 })
+    let before = order
+    order.lines[0].count = 3
+    order.tags[0] = "paid"
+    system.print(before)
+    system.print(order)
+    system.print("Order {order.id}: {total(before).format(2)} then {total(order).format(2)}")
+    system.print(before == order)
+    system.print(before.lines[1] == order.lines[1])
+    system.print(order.lines.contains(Line { name: "Cap", price: 20.0, count: 1 }))
+
+    // list queries
+    let nums = [5, 3, 8, 1, 9, 2]
+    system.print(nums.filter(n => n % 2 == 1))
+    system.print(nums.map(n => n * n).sum(n => n))
+    system.print(nums.sortBy(n => n).take(3))
+    system.print(nums.sortBy(n => -n).reversed())
+    system.print(nums.any(n => n > 8) && !nums.all(n => n > 1))
+    system.print(nums.count(n => n > 2))
+    system.print(nums.map(n => n.toFloat() / 2.0).sum(x => x))
+    let none: [Int] = []
+    system.print("{none.sum(n => n)} {none.any(n => true)} {none.all(n => false)} {none.take(3).length()}")
+    system.print(nums.take(-2).length() + nums.take(99).length())
+    let words = ["pear", "Apple", "fig", "apple", "éclair", "😀", "zebra", ""]
+    system.print(words.sortBy(w => w))
+    system.print(words.sortBy(w => w.length()).map(w => "<{w}>").join(""))
+    system.print(words.filter(w => w.lower().contains("a")).map(w => w.upper()))
+    let odd = [3.5, 0.0 / 0.0, -1.0, 2.0, -0.0]
+    system.print(odd.sortBy(x => x))
+    let limit = 4
+    mut seen = 0
+    for n in nums.filter(n => n > limit) { seen = seen + n }
+    system.print(seen)
+    system.print(order.lines.sortBy(l => l.price).map(l => l.name))
+    system.print(order.lines.map(l => l.price * l.count.toFloat()).sum(p => p).format(2))
+    system.print(nums.map(n => nums.count(m => m < n)))
+    mut grown = nums.filter(n => n > 5)
+    grown = grown.add(0)
+    grown[0] = 7
+    system.print(grown)
+    system.print(nums)
+
+    // logic runs left to right and stops early
+    if noisy("a", false) && noisy("b", true) { system.print("no") }
+    if noisy("c", true) || noisy("d", true) { system.print("yes") }
+    if !(noisy("e", true) && !noisy("f", false)) { system.print("no") } else { system.print("else") }
+    let picked = noisy("g", false) || noisy("h", true)
+    system.print(picked)
+
+    // loops and shadowing
+    mut n = 0
+    while n < 10 && !(n == 6) { n = n + 1 }
+    system.print(n)
+    for i in 5..2 { system.print("never") }
+    let n2 = 1
+    if true {
+        let n2 = n2 + 1
+        system.print(n2)
+    }
+    let n2 = "shadowed {n2}"
+    system.print(n2)
+    system.print(fib(20))
+}

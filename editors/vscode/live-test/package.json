@@ -1,0 +1,8 @@
+{
+  "name": "bold-live-test",
+  "version": "0.0.1",
+  "publisher": "boldstudios",
+  "private": true,
+  "engines": { "vscode": "^1.82.0" },
+  "main": "./suite.js"
+}

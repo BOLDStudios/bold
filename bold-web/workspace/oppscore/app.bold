@@ -1,0 +1,58 @@
+// OppScore: score anything against what it promised, and see it ranked.
+// The rows glide when a score moves them.
+
+app "OppScore" "Accountability, scored."
+  theme light
+    accent "#334155"
+
+struct Entry {
+    id: Int
+    name: String
+    kept: Int
+    broken: Int
+}
+
+saved state entries: [Entry] = []
+state name = ""
+
+fn score(e: Entry) -> Int {
+    let all = e.kept + e.broken
+    if all == 0 { return 0 }
+    return e.kept * 100 / all
+}
+
+derive ranked = entries.sortBy(e => -score(e))
+
+action addEntry() {
+    if name.trim() == "" { return }
+    entries = entries.add(Entry { id: now(), name: name.trim(), kept: 0, broken: 0 })
+    name = ""
+}
+
+action mark(id: Int, kept: Bool) {
+    for i in 0..entries.length() {
+        if entries[i].id == id {
+            if kept { entries[i].kept = entries[i].kept + 1 } else { entries[i].broken = entries[i].broken + 1 }
+        }
+    }
+}
+
+action drop(id: Int) {
+    entries = entries.filter(e => e.id != id)
+}
+
+page Rankings at "/" icon "chart"
+  heading "Rankings"
+  text "Add a name, then mark each promise as kept or broken."
+  row
+    input "Who are you scoring?" bind name do addEntry()
+    button "Add" icon "plus" disabled name.trim() == "" do addEntry()
+  if entries.length() == 0
+    text "Nobody is being scored yet."
+  else
+    table "Name" "Score" "Kept" "Broken" ""
+      each e in ranked by e.id
+        line "{e.name}" "{score(e)}%" "{e.kept}" "{e.broken}"
+          button "Kept one" round quiet small icon "check" do mark(e.id, true)
+          button "Broke one" round quiet small icon "x" do mark(e.id, false)
+          button "Remove" round quiet small icon "trash" do drop(e.id)

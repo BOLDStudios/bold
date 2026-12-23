@@ -1,0 +1,13 @@
+// BOLD Ventures HQ, written in BOLD.
+
+app "BOLD Ventures" "One family of companies. One standard of excellence."
+  theme gold
+
+import "pages/home.bold"
+import "pages/portfolio.bold"
+
+data ventures
+  item "BOLD Studios" "Creative and platform builds"
+  item "BOLD Social" "The flagship consumer app"
+  item "BOLD One" "One login and one subscription across every BOLD app"
+  item "BOLD Foundation" "Giving, trust, transparency"

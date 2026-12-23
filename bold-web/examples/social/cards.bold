@@ -1,0 +1,37 @@
+// The pieces BOLD Social is made of.
+
+component Composer(hint: String, kind: String)
+  row top
+    avatar "{account.name}"
+    column
+      area "{hint}" bind draft
+      if picture != ""
+        image "{picture}" "The photo you chose"
+      row spread tight
+        row tight
+          photo "Add a photo" bind picture round plain
+          if picture != ""
+            button "Remove photo" round plain icon "x" do picture = ""
+        row tight
+          text "{left}" small active left < 0
+          button "Share" icon "send" disabled !ready do publish(kind)
+
+component PostCard(p: Post)
+  card goto Thread(p.id) as "post-{p.id}"
+    row tight top
+      avatar "{p.author}" as "face-{p.owner}"
+      column tight
+        row spread tight
+          row tight
+            link "{p.author}" strong goto Person(p.owner)
+            text "{ago(p.created, clock)}" small
+          if p.owner == account.id
+            menu "Your post" round plain small icon "more"
+              button "Delete" icon "trash" do deletePost(p)
+        if p.text != ""
+          text "{p.text}" bright
+        if p.photo != ""
+          image "{p.photo}" "Photo from {p.author}"
+        row tight
+          button "{heartsOn(p.id, hearts.value)}" plain icon "heart" active loved(p.id, account.id, hearts.value) do heart(p)
+          button "Reply" plain icon "chat" goto Thread(p.id)

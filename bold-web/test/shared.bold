@@ -1,0 +1,31 @@
+// The collections base.mjs uses to compare BOLD Base with its stand-ins.
+app "Shared"
+
+base "dev"
+
+struct Thing {
+    id: String
+    owner: String
+    created: Int
+    title: String
+    kind: String
+    count: Int
+}
+
+collection conf_open of Thing
+  read everyone
+  write everyone
+
+collection conf_room of Thing
+  read members
+  write members
+
+collection conf_mine of Thing
+  read owner
+  write members
+
+shared all from conf_open
+
+page Home at "/"
+  each t in all.value by t.id
+    text "{t.title}"

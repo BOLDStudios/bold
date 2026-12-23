@@ -1,0 +1,132 @@
+// Components, saved state, loads, themes and the newer elements,
+// driven by test/browser.mjs against a pretend server.
+app "More" "Second test page."
+  theme midnight
+    accent "#7c5cff"
+    radius 10
+    font "Georgia, serif"
+
+struct Post { id: Int, author: String, text: String, likes: Int, liked: Bool }
+struct Quote { id: Int, quote: String }
+
+fn address(topic: String) -> String {
+    if topic == "" { return "" }
+    return "https://api.test/quotes?topic={topic.encoded()}"
+}
+
+// Requests to this server carry who is asking. An empty header is left out.
+server "https://api.test"
+  header "Authorization" "Bearer {token}"
+  header "X-Name" "{signedInAs}"
+
+struct Login { email: String, password: String }
+struct Session { token: String, name: String }
+
+state token = "anon"
+state signedInAs = ""
+state email = ""
+state password = ""
+state refusal = ""
+
+action signIn() {
+    refusal = ""
+    send Login { email: email, password: password } to "https://api.test/login" then signedIn else refused
+}
+action signedIn(s: Session) {
+    token = s.token
+    signedInAs = s.name
+    password = ""
+}
+action refused(why: String) { refusal = why }
+action signOut() { send to "https://api.test/session" as "DELETE" then signedOut }
+action signedOut() {
+    token = "anon"
+    signedInAs = ""
+}
+action ping() { send [1, 2] to "https://api.test/ping" as "put" }
+
+saved state posts = [Post { id: 1, author: "Brett Raio", text: "First!", likes: 2, liked: false }]
+saved state me = "Ana Lee"
+state draft = ""
+state filter = "All"
+state topic = "one"
+load quotes: [Quote] from address(topic)
+derive count = quotes.value.length()
+
+action post() {
+    if draft.trim() == "" { return }
+    posts = posts.add(Post { id: posts.length() + 1, author: me, text: draft.trim(), likes: 0, liked: false })
+    draft = ""
+}
+action like(id: Int) {
+    for p, i in posts {
+        if p.id == id {
+            posts[i].liked = !p.liked
+            if p.liked { posts[i].likes = p.likes - 1 } else { posts[i].likes = p.likes + 1 }
+        }
+    }
+}
+
+component Byline(name: String, note: String)
+  row tight
+    avatar "{name}" small
+    text "{name}" strong
+    badge "{note}"
+
+component PostCard(p: Post)
+  card
+    Byline(p.author, "{p.likes} likes")
+    text "{p.text}"
+    row spread
+      button "Like" quiet small active p.liked do like(p.id)
+      slot
+
+component Panel(title: String)
+  section "{title}"
+    slot
+
+page Home at "/"
+  Panel("Feed for {me}")
+    row
+      input "Your name" bind me
+      select "Show" bind filter
+        option "All"
+        option "Liked"
+    row
+      input "Say something" bind draft do post()
+      button "Post" do post()
+    column
+      each p in posts by p.id
+        if filter == "All" || p.liked
+          PostCard(p)
+            badge "#{p.id}"
+  divider
+  Panel("Account")
+    if signedInAs == ""
+      row
+        input "Email" bind email
+        input "Password" bind password secret do signIn()
+        button "Sign in" do signIn()
+      text "{refusal}" small
+    else
+      row
+        text "Signed in as {signedInAs}"
+        button "Sign out" quiet do signOut()
+        button "Ping" quiet do ping()
+  divider
+  Panel("Quotes about {topic}")
+    row
+      button "One" quiet active topic == "one" do topic = "one"
+      button "Two & more" quiet active topic == "two & more" do topic = "two & more"
+      button "Broken" quiet do topic = "broken"
+      button "Missing" quiet do topic = "missing"
+      button "Nothing" quiet do topic = ""
+    if quotes.loading
+      text "Loading..."
+    else if quotes.failed
+      text "Failed: {quotes.error}"
+    else
+      text "{count} quotes"
+      list
+        each q in quotes.value by q.id
+          item "{q.quote}"

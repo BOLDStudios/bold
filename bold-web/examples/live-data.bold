@@ -1,0 +1,57 @@
+// Loading data from a server, with its shape checked on arrival.
+// This one reads the latest commits of any public GitHub repository.
+// Work on it live:  bld dev bold-web/examples/live-data.bold
+
+app "Live Data" "Typed data from a server, written in BOLD."
+  theme gold
+
+// Only the fields named here are kept. If the server ever sends
+// something of another shape, the page says so and nothing breaks.
+struct Author {
+    name: String
+    date: String
+}
+
+struct Detail {
+    message: String
+    author: Author
+}
+
+struct Commit {
+    sha: String
+    commit: Detail
+}
+
+fn firstLine(message: String) -> String {
+    return message.split("\n")[0]
+}
+
+fn day(date: String) -> String {
+    return date.split("T")[0]
+}
+
+state typed = "BOLDStudios/bold"
+state repo = "BOLDStudios/bold"
+
+// The address follows the state. Change repo and this loads again.
+load commits: [Commit] from "https://api.github.com/repos/{repo}/commits?per_page=8"
+
+page Home at "/"
+  heading "Latest commits"
+  row
+    input "owner/repository" bind typed do repo = typed.trim()
+    button "Load" disabled typed.trim() == repo do repo = typed.trim()
+
+  if commits.loading
+    text "Loading {repo}..."
+  else if commits.failed
+    card "Could not load {repo}" "{commits.error}"
+  else
+    column
+      each c in commits.value by c.sha
+        card
+          row spread top
+            column tight
+              text "{firstLine(c.commit.message)}" strong
+              text "{c.commit.author.name}" small
+            badge "{day(c.commit.author.date)}"

@@ -1,0 +1,102 @@
+// What came in 1.5, for browser.mjs: several files, addresses with values,
+// menus, toasts, charts, progress, photos, keys, timers, light and dark.
+app "World" "A test app"
+  theme midnight and light
+    accent "#7c5cff"
+
+import "parts/data.bold"
+import "parts/cards.bold"
+
+state clock = now()
+state ticks = 0
+state on = true
+state picked = ""
+state note = ""
+state part = 3
+state scale = 1
+state searching = false
+
+every 1 second do ticks = ticks + 1
+
+key "n" do note = note + "n"
+key "mod+k" do searching = true
+key "escape" do note = ""
+
+action shut(what: String) {
+    toast "{what} closed"
+}
+
+action put(all: [Person]) {
+    people = all
+}
+
+action wipe() {
+    let old = people
+    people = []
+    toast "Everyone removed" "Undo" do put(old)
+}
+
+action first() {
+    goto Person(people[0].id)
+}
+
+page Home at "/" icon "home"
+  row spread
+    heading "People"
+    menu "Tools" icon "more" quiet
+      button "Remove everyone" icon "trash" do wipe()
+      link "Numbers" goto Numbers
+      divider
+      button "Close" disabled people.length() == 0 do shut("It")
+  each p in people by p.id
+    PersonCard(p)
+  button "Open the first" do first()
+  text "note [{note}]"
+  dialog "Search" bind searching
+    input "Find" bind note
+
+page Person(id: Int) at "/people/{id}/profile"
+  state visits = 0
+  derive them = people.filter(p => p.id == id)
+  load facts: [Fact] from "https://api.test/facts/{id}"
+  button "Back" plain icon "arrow-left" goto back
+  each p in them by p.id
+    row
+      avatar "{p.name}" as "face-{p.id}"
+      heading "{p.name}" as "name-{p.id}"
+    text "Person {id}, seen {visits}"
+  button "Seen" do visits = visits + 1
+  if facts.loading
+    skeleton 2
+  else if facts.failed
+    text "No facts: {facts.error}"
+  each f in facts.value by f.text
+    text "{f.text}"
+  link "Next person" goto Person(id + 1)
+
+page Topic(name: String, part: Int) at "/topic/{name}/{part}" narrow
+  heading "{name} {part}"
+  button "Next part" goto Topic(name, part + 1)
+
+page Numbers at "/numbers" quiet
+  chart "Plays by day" bars
+    point "Mon" at 12 * scale
+    point "Tue" "thirty" at 30
+    point "Wed" at -6
+  chart "Growth" trend
+    each g, i in growth by i
+      point "Week {i + 1}" at g
+  progress "Goal" "{part} of 4" at part of 4
+  button "More" do part = part + 1
+  button "Scale" do scale = scale * 3
+  if on
+    text "Ticks {ticks}"
+  photo "Add a photo" bind picked
+  if picked != ""
+    image "{picked}" "Chosen"
+  text "{picked.length()} characters"
+  tabs "Look" bind look
+    option "Auto"
+    option "Light"
+    option "Dark"
+  text "date {date(0 * ticks)} time {time(clock).length() > 0} ago {ago(clock - 7200000, clock)}"

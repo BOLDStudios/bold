@@ -1,0 +1,5 @@
+page Portfolio at "/portfolio" icon "grid"
+  heading "The portfolio"
+  text "Every company in the family, and what it is here to do."
+  grid 3 from ventures
+  cta "Back home" goto Home

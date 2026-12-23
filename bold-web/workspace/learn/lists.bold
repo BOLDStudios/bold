@@ -1,0 +1,31 @@
+// Lists, text with values inside it, and changing one field in place.
+import system
+
+struct Track {
+    title: String
+    plays: Int
+}
+
+fn total(tracks: [Track]) -> Int {
+    mut sum = 0
+    for t in tracks {
+        sum = sum + t.plays
+    }
+    return sum
+}
+
+fn main() {
+    mut tracks = [
+        Track { title: "Revival Anthem", plays: 1200 },
+        Track { title: "Songs in the Night", plays: 850 }
+    ]
+    tracks = tracks.add(Track { title: "For the King", plays: 40 })
+    tracks[2].plays = tracks[2].plays + 60
+
+    for t, i in tracks {
+        system.print("{(i + 1)}. {t.title}: {t.plays} plays")
+    }
+
+    let average = total(tracks).toFloat() / tracks.length().toFloat()
+    system.print("{total(tracks)} plays, {average.format(1)} on average")
+}

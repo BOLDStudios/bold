@@ -1,0 +1,66 @@
+// Galileyo Studios: a live community room with real accounts. Press "Two
+// people" over the preview to talk to yourself from two screens.
+
+app "Galileyo Studios" "The room is open."
+  theme midnight
+    accent "#22d3ee"
+    radius 18
+
+base "dev"
+
+struct Message {
+    id: String
+    owner: String
+    created: Int
+    author: String
+    room: String
+    text: String
+}
+
+collection messages of Message
+  read members
+  write members
+
+state room = "Main hall"
+state draft = ""
+state clock = now()
+every 1 minute do clock = now()
+
+shared talk from messages where room == room take 50 oldest every 3 seconds
+
+action say() {
+    if draft.trim() == "" { return }
+    add Message { author: account.name, room: room, text: draft.trim() } to messages
+    draft = ""
+}
+
+page Live at "/" icon "chat" narrow
+  if account.signedIn
+    row spread
+      heading "{room}"
+      menu "Your account" round quiet icon "user"
+        button "Sign out" icon "logout" do signOut()
+    tabs "Room" bind room
+      option "Main hall"
+      option "Prayer"
+      option "Music"
+    if talk.value.length() == 0
+      text "Quiet in here. Say hello."
+    each m in talk.value by m.id
+      row tight top
+        avatar "{m.author}" small
+        column tight
+          row tight
+            text "{m.author}" strong
+            text "{ago(m.created, clock)}" small
+          text "{m.text}" bright
+        if m.owner == account.id
+          button "Delete" round plain small icon "trash" do remove m from messages
+    row
+      input "Say something" bind draft do say()
+      button "Send" icon "send" disabled draft.trim() == "" do say()
+  else
+    heading "Come in"
+    text "Make an account to join the room."
+    card
+      SignIn()

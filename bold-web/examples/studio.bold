@@ -1,0 +1,152 @@
+// A studio dashboard: sidebar navigation, icons, tabs, a table and a dialog.
+// Build it:  bld build bold-web/examples/studio.bold
+// Or work on it live:  bld dev bold-web/examples/studio.bold
+
+app "BOLD Studio" "A studio dashboard written in BOLD."
+  theme midnight
+  layout sidebar
+
+struct Contact {
+    id: Int
+    name: String
+    email: String
+    kind: String
+    value: Int
+    starred: Bool
+}
+
+// 48000 becomes $48,000
+fn money(amount: Int) -> String {
+    if amount < 1000 { return "${amount}" }
+    let rest = amount % 1000
+    mut tail = "{rest}"
+    while tail.length() < 3 { tail = "0" + tail }
+    return "{money(amount / 1000)},{tail}"
+}
+
+saved state contacts = [
+    Contact { id: 1, name: "Maya Okafor", email: "maya@harbor.church", kind: "Client", value: 12500, starred: true },
+    Contact { id: 2, name: "Jon Reyes", email: "jon@acme.co", kind: "Lead", value: 48000, starred: false },
+    Contact { id: 3, name: "Priya Shah", email: "priya@northside.clinic", kind: "Client", value: 22000, starred: false },
+    Contact { id: 4, name: "Sam Carter", email: "sam@carter.studio", kind: "Lead", value: 6400, starred: false }
+]
+saved state nextId = 5
+state tab = "All"
+state search = ""
+state order = "Newest"
+state adding = false
+state name = ""
+state email = ""
+state value = ""
+state kind = "Lead"
+
+derive matching = contacts.filter(c => (tab == "All" || (tab == "Starred" && c.starred) || c.kind + "s" == tab) && (c.name + " " + c.email).lower().contains(search.lower()))
+derive shown = arrange(matching, order)
+derive clients = contacts.count(c => c.kind == "Client")
+derive booked = contacts.filter(c => c.kind == "Client").sum(c => c.value)
+derive pipeline = contacts.filter(c => c.kind == "Lead").sum(c => c.value)
+derive ready = name.trim() != "" && email.contains("@")
+
+fn arrange(people: [Contact], order: String) -> [Contact] {
+    if order == "Name" { return people.sortBy(c => c.name.lower()) }
+    if order == "Value" { return people.sortBy(c => -c.value) }
+    return people.reversed()
+}
+
+action add() {
+    if !ready { return }
+    contacts = contacts.add(Contact { id: nextId, name: name.trim(), email: email.trim(), kind: kind, value: value.toInt(0), starred: false })
+    nextId = nextId + 1
+    name = ""
+    email = ""
+    value = ""
+    adding = false
+}
+
+action star(id: Int) {
+    for c, i in contacts {
+        if c.id == id { contacts[i].starred = !c.starred }
+    }
+}
+
+action win(id: Int) {
+    for c, i in contacts {
+        if c.id == id { contacts[i].kind = "Client" }
+    }
+}
+
+action remove(id: Int) {
+    for c, i in contacts {
+        if c.id == id {
+            contacts = contacts.removeAt(i)
+            return
+        }
+    }
+}
+
+page Overview at "/" icon "home"
+  row spread
+    heading "Good to see you"
+    button "New contact" icon "plus" do adding = true
+  row
+    stat "Booked" "{money(booked)}"
+    stat "In the pipeline" "{money(pipeline)}"
+    stat "Clients" "{clients}"
+    stat "Contacts" "{contacts.length()}"
+  section "Starred"
+    if contacts.any(c => c.starred)
+      grid 3
+        each c in contacts.filter(c => c.starred) by c.id
+          card "{c.name}" "{c.kind} · {money(c.value)}"
+            row tight
+              icon "mail" small
+              text "{c.email}" small
+    else
+      text "Star a contact to keep them here."
+  button "See everyone" quiet icon "arrow-right" goto Contacts
+
+page Contacts at "/contacts" icon "users"
+  row spread
+    heading "Contacts"
+    button "New contact" icon "plus" do adding = true
+  row spread
+    tabs "Show" bind tab
+      option "All"
+      option "Leads"
+      option "Clients"
+      option "Starred"
+    row tight
+      input "Search" bind search
+      select "Order" bind order
+        option "Newest"
+        option "Name"
+        option "Value"
+  if shown.length() == 0
+    text "Nobody matches. Clear the search or add a contact."
+  else
+    table "Name" "Email" "Kind" "Value" ""
+      each c in shown by c.id
+        line "{c.name}" "{c.email}" "{c.kind}" "{money(c.value)}" active c.starred
+          button "Star" round small quiet icon "star" active c.starred do star(c.id)
+          if c.kind == "Lead"
+            button "Mark as client" round small quiet icon "check" do win(c.id)
+          button "Remove" round small quiet icon "trash" do remove(c.id)
+
+page Settings at "/settings" icon "settings"
+  heading "Settings"
+  text "Contacts are saved in this browser, so they are still here when you come back."
+  row
+    stat "Saved contacts" "{contacts.length()}"
+  button "Remove everyone" quiet icon "trash" disabled contacts.length() == 0 do contacts = contacts.take(0)
+
+dialog "New contact" bind adding
+  column
+    input "Name" bind name do add()
+    input "Email" bind email do add()
+    input "Value in dollars" bind value do add()
+    select "Kind" bind kind
+      option "Lead"
+      option "Client"
+  row end
+    button "Cancel" quiet do adding = false
+    button "Add contact" icon "check" disabled !ready do add()

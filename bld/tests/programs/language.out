@@ -1,0 +1,73 @@
+Hi Ana, 2 + 3 = 5, {plain} and { spaced }
+tab	quote"slash\ ANAana x|
+4
+5
+[a, b, c]
+true
+a%20b%26c%2F%C3%A9%F0%9F%98%80%3Fx%3D1~(ok)
+0123401234
+-3
+-1
+1.5
+0.30000000000000004
+6750.0
+0.3333333333333333
+-0.0
+inf
+100000000000000000000000
+0.0000001
+0.13
+-3
+9.99
+1234.50
+4
+46
+3.5
+[1, 2, 3]
+[10, 2, 3, 4]
+[10, 2, 3, 4]
+[20, 3, 4]
+true
+x-y
+8
+[[0, 0, 0, 0], [0, 1, 2, 3], [0, 2, 4, 99]]
+[0, 2, 4, 6]
+2
+Order { id: 7, lines: [Line { count: 2, name: Mug, price: 12.5 }, Line { count: 1, name: Cap, price: 20.0 }], tags: [new] }
+Order { id: 7, lines: [Line { count: 3, name: Mug, price: 12.5 }, Line { count: 1, name: Cap, price: 20.0 }], tags: [paid] }
+Order 7: 45.00 then 57.50
+false
+true
+true
+[5, 3, 1, 9]
+184
+[1, 2, 3]
+[1, 2, 3, 5, 8, 9]
+true
+4
+14.0
+0 false true 0
+6
+[, Apple, apple, fig, pear, zebra, éclair, 😀]
+<><😀><fig><pear><Apple><apple><zebra><éclair>
+[PEAR, APPLE, APPLE, ÉCLAIR, ZEBRA]
+[-1.0, -0.0, 2.0, 3.5, NaN]
+22
+[Mug, Cap]
+57.50
+[3, 2, 4, 0, 5, 1]
+[7, 9, 0]
+[5, 3, 8, 1, 9, 2]
+checked a
+checked c
+yes
+checked e
+checked f
+else
+checked g
+checked h
+true
+6
+2
+shadowed 1
+6765
